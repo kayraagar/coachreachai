@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   istanbulDate, addDays, isoWeekday, weekStart,
-  validateExam, computeNet, netSeries, subjectWeakness, EXAM_RULES,
-  generateWeekPlan, parsePlanEdit, applyPlanEdits, subjectPool, validateProfile, type OnboardingProfile,
+  validateExam, computeNet, netSeries, subjectWeakness, subjectNetBreakdown, EXAM_RULES,
+  generateWeekPlan, planSummary, parsePlanEdit, applyPlanEdits, subjectPool, validateProfile, netSections, weakerSection, type OnboardingProfile,
   computeStreak, evaluateBadges, weeklyTargetStatus,
   effectiveTier, applyBillingEvent, planUpgrade, trialEligible, renewingCount, hasFeature, type Subscription,
   validateOps, checkFresh,
@@ -196,4 +196,170 @@ test("review items validated and next review scheduled", () => {
     { itemIndex: 2, correct: true, usedHint: false, independentSteps: 2 },
   ]);
   assert.equal(some.intervalDays, 1);
+});
+
+test("plan: TYT and AYT nets shift weight and weekly exam toward the weaker section", () => {
+  const tytMinutes = (p: OnboardingProfile) =>
+    generateWeekPlan(p, "2026-11-16").tasks.filter((t) => t.subject && !t.subject.includes("(AYT)")).reduce((s, t) => s + t.minutes, 0);
+  const examTitle = (p: OnboardingProfile) => generateWeekPlan(p, "2026-11-16").tasks.find((t) => t.kind === "deneme")?.title ?? "";
+  const tytWeak: OnboardingProfile = { ...yks, weakSubjects: [], lastNets: { TYT: 45, AYT: 50 } }; // %37.5 vs %62.5
+  const aytWeak: OnboardingProfile = { ...yks, weakSubjects: [], lastNets: { TYT: 95, AYT: 15 } }; // %79 vs %19
+  assert.equal(weakerSection(tytWeak), "TYT");
+  assert.equal(weakerSection(aytWeak), "AYT");
+  assert.ok(tytMinutes(tytWeak) > tytMinutes(aytWeak), "TYT geride olunca TYT dersleri daha çok yer almalı");
+  assert.match(examTitle(tytWeak), /^TYT denemesi/);
+  assert.match(examTitle(aytWeak), /^AYT denemesi/);
+  // Net yoksa eski davranış (deterministik, TYT denemesi).
+  assert.equal(weakerSection({ ...yks }), null);
+  assert.match(examTitle({ ...yks, weakSubjects: [] }), /^TYT denemesi/);
+});
+
+test("plan: net sections per exam and net validation", () => {
+  assert.deepEqual(netSections({ track: "YKS", focus: "TYT+AYT" }), ["TYT", "AYT"]);
+  assert.deepEqual(netSections({ track: "YKS", focus: "AYT" }), ["AYT"]);
+  assert.deepEqual(netSections({ track: "LGS" }), ["LGS"]);
+  assert.equal(validateProfile({ ...yks, lastNets: { TYT: 80.5, AYT: 40 } }).length, 0);
+  assert.ok(validateProfile({ ...yks, lastNets: { TYT: 130 } }).length > 0, "TYT 120 üzerinden");
+  assert.ok(validateProfile({ ...yks, lastNets: { AYT: 81 } }).length > 0, "AYT 80 üzerinden");
+});
+
+test("exams: subject net breakdown compares with the previous exam of the same type", () => {
+  const ex = (id: string, type: string, date: string, rows: [string, number, number, number, number][]) => ({
+    id, exam_type: type, exam_date: date, name: id,
+    results: rows.map(([subject, correct, wrong, blank, net]) => ({ subject, correct, wrong, blank, net })),
+  });
+  const exams = [
+    ex("t1", "TYT", "2026-11-01", [["Matematik", 20, 8, 12, 18], ["Türkçe", 30, 4, 6, 29]]),
+    ex("a1", "AYT", "2026-11-05", [["Matematik (AYT)", 10, 4, 26, 9]]),
+    ex("t2", "TYT", "2026-11-08", [["Matematik", 24, 4, 12, 23], ["Türkçe", 30, 8, 2, 28]]),
+    ex("b1", "Branş", "2026-11-09", [["Fizik", 5, 1, 1, 4.75]]),
+  ];
+  const b = subjectNetBreakdown(exams, ["TYT", "AYT"])!;
+  assert.equal(b.examType, "TYT");
+  assert.equal(b.examDate, "2026-11-08", "branş denemesi atlanır, en yeni tam deneme seçilir");
+  const mat = b.subjects.find((s) => s.subject === "Matematik")!;
+  assert.deepEqual([mat.net, mat.prevNet, mat.questions], [23, 18, 40]);
+  assert.equal(b.subjects.find((s) => s.subject === "Türkçe")!.prevNet, 29);
+  assert.equal(subjectNetBreakdown(exams, ["AYT"])!.subjects[0].prevNet, null, "AYT için önceki AYT yok");
+  assert.equal(subjectNetBreakdown([]), null);
+});
+
+// ---------------------------------------------------------------------------
+// Dönem planı, eksik konular, hedef net, çalışma tarzı
+// ---------------------------------------------------------------------------
+import { generateSeasonPlan, nextExamDate, seasonPhases, topicsFor, sectionNeed } from "../src/index.ts";
+
+const baseYks = (): OnboardingProfile => ({
+  track: "YKS", field: "SAY", focus: "TYT+AYT", goal: "", level: "orta", weakSubjects: [],
+  availability: [120, 120, 120, 120, 120, 240, 0],
+});
+
+test("sınav tarihleri: 2027 YKS 19 Haziran, LGS 13 Haziran", () => {
+  assert.equal(nextExamDate("YKS", "2026-11-25"), "2027-06-19");
+  assert.equal(nextExamDate("LGS", "2026-11-25"), "2027-06-13");
+  assert.equal(nextExamDate("YKS", "2027-07-01"), "2028-06-19");
+});
+
+test("hedef okul/bölüm metni programı değiştirmez", () => {
+  const a = generateWeekPlan({ ...baseYks(), goal: "İTÜ Bilgisayar" }, "2026-11-26");
+  const b = generateWeekPlan({ ...baseYks(), goal: "Tıp" }, "2026-11-26");
+  assert.deepEqual(a, b);
+});
+
+test("dönem fazları: konu → tekrar → deneme, son haftalar deneme kampı", () => {
+  const ph = seasonPhases(29);
+  assert.equal(ph.length, 29);
+  assert.equal(ph[0], "konu");
+  assert.equal(ph[28], "deneme");
+  assert.ok(ph.indexOf("tekrar") > 0 && ph.indexOf("tekrar") < ph.indexOf("deneme"));
+});
+
+test("dönem planı sınavdan önceki güne kadar sürer ve seçilen eksik konular konu çalışmasına girer", () => {
+  const weakTopics = topicsFor("YKS", "Matematik (AYT)").slice(0, 6).map((topic) => ({ subject: "Matematik (AYT)", topic }));
+  const s = generateSeasonPlan({ ...baseYks(), weakTopics }, "2026-11-26", "2027-06-19");
+  const all = s.weeks.flatMap((w) => w.tasks);
+  assert.ok(all.every((t) => t.date < "2027-06-19"), "sınav günü ve sonrası boş");
+  const studied = new Set(all.filter((t) => t.kind === "konu").map((t) => t.topic));
+  for (const w of weakTopics) assert.ok(studied.has(w.topic), `eksik konu planlandı: ${w.topic}`);
+  assert.equal(s.topicsLeft, 0);
+  assert.deepEqual(s.weeks[0].tasks, generateWeekPlan({ ...baseYks(), weakTopics }, "2026-11-26").tasks, "ilk hafta = haftalık önizleme");
+  const last = s.weeks[s.weeks.length - 1];
+  assert.equal(last.phase, "deneme");
+  const kamp = s.weeks.filter((w) => w.phase === "deneme");
+  const konuHafta = s.weeks.find((w) => w.phase === "konu")!;
+  const denemePerWeek = (ws: typeof s.weeks) => ws.flatMap((w) => w.tasks).filter((t) => t.kind === "deneme").length / ws.length;
+  assert.ok(denemePerWeek(kamp) > denemePerWeek([konuHafta]), "deneme kampında daha sık deneme");
+});
+
+test("hedef netle kapatılacak fark büyük olan oturum daha çok zaman alır", () => {
+  const tyt = (p: OnboardingProfile) => planSummary(generateWeekPlan(p, "2026-11-26")).bySubject
+    .filter(([s]) => !s.includes("(AYT)")).reduce((x, [, m]) => x + m, 0);
+  const tytBehind = { ...baseYks(), lastNets: { TYT: 50, AYT: 40 }, targetNets: { TYT: 100, AYT: 45 } };
+  const aytBehind = { ...baseYks(), lastNets: { TYT: 95, AYT: 20 }, targetNets: { TYT: 100, AYT: 65 } };
+  assert.ok(tyt(tytBehind) > tyt(aytBehind));
+  assert.equal(sectionNeed(tytBehind, "TYT"), 50 / 120);
+  assert.equal(sectionNeed({ lastNets: null, targetNets: null }, "TYT"), null);
+});
+
+test("çalışma tarzı: soru odaklıda soru bloğu, konu odaklıda konu bloğu fazla", () => {
+  const kinds = (style: "soru" | "konu") => {
+    const t = generateWeekPlan({ ...baseYks(), studyStyle: style }, "2026-11-26").tasks;
+    return { soru: t.filter((x) => x.kind === "soru").length, konu: t.filter((x) => x.kind === "konu").length };
+  };
+  assert.ok(kinds("soru").soru > kinds("soru").konu);
+  assert.ok(kinds("konu").konu > kinds("konu").soru);
+});
+
+test("çok eksik konusu olan ders daha çok zaman alır", () => {
+  const fizik = topicsFor("YKS", "Fizik (AYT)").map((topic) => ({ subject: "Fizik (AYT)", topic }));
+  const kimya1 = [{ subject: "Kimya (AYT)", topic: topicsFor("YKS", "Kimya (AYT)")[0] }];
+  const m = new Map(planSummary(generateWeekPlan({ ...baseYks(), weakTopics: [...fizik, ...kimya1] }, "2026-11-26")).bySubject);
+  assert.ok((m.get("Fizik (AYT)") ?? 0) > (m.get("Kimya (AYT)") ?? 0));
+});
+
+test("LGS konu listesi ve ders adları havuzla eşleşir", () => {
+  for (const s of ["Matematik", "Fen Bilimleri", "Türkçe", "T.C. İnkılap Tarihi", "Din Kültürü", "Yabancı Dil"]) {
+    assert.ok(topicsFor("LGS", s).length > 0, s);
+  }
+});
+
+test("çok eksik konu: konu blokları artar ve hepsi deneme kampından önce biter", () => {
+  const all = ["Matematik (AYT)", "Fizik (AYT)", "Kimya (AYT)", "Biyoloji (AYT)", "Matematik", "Türkçe"]
+    .flatMap((s) => topicsFor("YKS", s).map((topic) => ({ subject: s, topic })));
+  const s = generateSeasonPlan({ ...baseYks(), studyStyle: "soru", weakTopics: all }, "2026-11-26", "2027-06-19");
+  assert.equal(s.topicsLeft, 0, `${all.length} konu bitmeli`);
+  const lastKonu = Math.max(...s.weeks.filter((w) => w.newTopics.length).map((w) => w.index));
+  assert.ok(s.weeks[lastKonu].phase !== "deneme");
+});
+
+test("soru sayısı ortalama sürelere göre: Matematik 2,5 dk, Türkçe/fen 1,5 dk", async () => {
+  const { questionCount, blockMinutes } = await import("../src/index.ts");
+  assert.equal(questionCount("Matematik", 50), 20);
+  assert.equal(questionCount("Matematik (AYT)", 50), 20);
+  assert.equal(questionCount("Türkçe", 45), 30);
+  assert.equal(questionCount("Fizik (AYT)", 30), 20);
+  const p = { ...baseYks(), weakSubjects: ["Fizik (AYT)"], weakTopics: [{ subject: "Fizik (AYT)", topic: "Optik" }], level: "başlangıç" as const };
+  assert.equal(blockMinutes(p, "konu", "Fizik (AYT)", "Optik"), 70, "eksik + zorlanılan + başlangıç");
+  assert.equal(blockMinutes(p, "konu", "Kimya (AYT)", "Gazlar"), 40, "eksik seçilmemiş konu");
+  const week = generateWeekPlan({ ...baseYks() }, "2026-11-26");
+  for (const t of week.tasks.filter((x) => x.kind === "soru")) {
+    const n = Number(t.title.match(/(\d+) soru/)![1]);
+    assert.equal(n, questionCount(t.subject, t.minutes), t.title);
+  }
+});
+
+test("App Store abonelik durumu: aktif, iptal edilmiş, ek süre, yeniden deneme, süresi dolmuş, iade", async () => {
+  const { appleSubscriptionState } = await import("../src/index.ts");
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  const tx = { productId: "cita_plus_monthly", originalTransactionId: "1", transactionId: "2", expiresDate: now + 5 * 864e5 };
+  assert.equal(appleSubscriptionState(tx, { autoRenewStatus: 1 }, now).status, "active");
+  const c = appleSubscriptionState(tx, { autoRenewStatus: 0 }, now);
+  assert.equal(c.status, "canceled"); assert.equal(c.willRenew, false);
+  const past = { ...tx, expiresDate: now - 864e5 };
+  assert.equal(appleSubscriptionState(past, { autoRenewStatus: 1, gracePeriodExpiresDate: now + 3 * 864e5 }, now).status, "grace");
+  assert.equal(appleSubscriptionState(past, { autoRenewStatus: 1, isInBillingRetryPeriod: true }, now).status, "billing_retry");
+  assert.equal(appleSubscriptionState(past, { autoRenewStatus: 1 }, now).status, "expired");
+  const r = appleSubscriptionState({ ...tx, revocationDate: now - 1000 }, { autoRenewStatus: 1 }, now);
+  assert.equal(r.status, "refunded"); assert.equal(r.willRenew, false);
+  assert.equal(appleSubscriptionState(tx, null, now).status, "active", "yenileme bilgisi yoksa açık varsayılır");
 });

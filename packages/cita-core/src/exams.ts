@@ -169,6 +169,39 @@ export function compareKey(exam: StoredExam): string {
   return exam.exam_type;
 }
 
+export type SubjectNet = {
+  subject: string;
+  net: number;
+  questions: number;
+  /** Aynı türdeki bir önceki denemede bu dersin neti (yoksa null). */
+  prevNet: number | null;
+};
+
+/**
+ * Ders ders net analizi: en son tam denemedeki (branş hariç) her ders ve aynı türdeki
+ * bir önceki denemeye göre değişim. Karşılaştırma yalnızca aynı deneme türü içinde yapılır.
+ * Önce tercih edilen türler (örn. ['TYT','AYT']) arasından en yeni deneme seçilir.
+ */
+export function subjectNetBreakdown(
+  exams: StoredExam[],
+  preferTypes: string[] = [],
+): { examType: string; examDate: string; examName: string; subjects: SubjectNet[] } | null {
+  const full = [...exams].filter((e) => e.exam_type !== "Branş" && e.results.length > 0).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+  if (!full.length) return null;
+  const preferred = full.filter((e) => preferTypes.includes(e.exam_type));
+  const latest = (preferred.length ? preferred : full).at(-1)!;
+  const prev = full.filter((e) => e.exam_type === latest.exam_type && e.id !== latest.id && e.exam_date <= latest.exam_date).at(-1);
+  const prevBy = new Map((prev?.results ?? []).map((r) => [r.subject, Number(r.net)]));
+  return {
+    examType: latest.exam_type,
+    examDate: latest.exam_date,
+    examName: latest.name,
+    subjects: latest.results
+      .map((r) => ({ subject: r.subject, net: Number(r.net), questions: r.correct + r.wrong + r.blank, prevNet: prevBy.get(r.subject) ?? null }))
+      .sort((a, b) => b.questions - a.questions || a.subject.localeCompare(b.subject, "tr")),
+  };
+}
+
 export type NetSeries = { key: string; points: { date: string; examId: string; net: number }[]; delta: number | null };
 
 export function netSeries(exams: StoredExam[]): NetSeries[] {

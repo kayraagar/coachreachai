@@ -4,12 +4,13 @@
  */
 import { aiProvider } from "@/lib/cita/ai";
 import { loadStudentContext } from "@/lib/cita/context";
-import { errorResponse, HttpError, json, requireStudent, serviceClient } from "@/lib/cita/server";
+import { errorResponse, HttpError, json, requireAiConsent, requireStudent, serviceClient } from "@/lib/cita/server";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/cita/photo/[id]/solution">) {
   try {
     const { id } = await ctx.params;
     const { db, user } = await requireStudent(req);
+    await requireAiConsent(db, user.id);
     const { data: r } = await db.from("photo_requests").select("*").eq("id", id).maybeSingle();
     if (!r) throw new HttpError(404, "not_found", "İstek bulunamadı.");
     if (r.status !== "hint") throw new HttpError(409, "no_hint", "Bu fotoğraf için çözüm üretilemez.");

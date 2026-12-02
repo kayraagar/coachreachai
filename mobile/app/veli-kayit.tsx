@@ -38,7 +38,7 @@ export default function VeliKayit() {
 
   return (
     <Screen>
-      <Mascot size={56} />
+      <Mascot size={100} pose="selam" />
       <H1>Veli hesabı</H1>
       <P muted>LGS öğrencinin haftalık özetini görmek ve onun adına paket almak için. Öğrencinin özel sohbetleri ve fotoğrafları sana görünmez.</P>
       <Field label="Ad soyad" value={name} onChangeText={setName} />

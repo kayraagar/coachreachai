@@ -3,15 +3,15 @@
     "name": "Çita",
     "slug": "cita",
     "scheme": "cita",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#0E1B33",
+    "backgroundColor": "#0A1224",
     "splash": {
-      "image": "./assets/icon.png",
+      "image": "./assets/cita/full-selam.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0E1B33"
+      "backgroundColor": "#0A1224"
     },
     "ios": {
       "bundleIdentifier": "com.coachreachai.cita",
@@ -20,17 +20,31 @@
         "NSCameraUsageDescription": "Çözemediğin sorunun fotoğrafını çekip Çita'ya göstermek için kamerayı kullanıyoruz.",
         "NSPhotoLibraryUsageDescription": "Galerideki soru fotoğrafını Çita'ya göndermek için fotoğraflarına erişiyoruz.",
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "buildNumber": "1",
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
       "package": "com.coachreachai.cita",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#0E1B33"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A1224"
       },
       "permissions": [
         "CAMERA"
-      ]
+      ],
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",
@@ -41,10 +55,15 @@
           "cameraPermission": "Çözemediğin sorunun fotoğrafını çekip Çita'ya göstermek için kamerayı kullanıyoruz."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font",
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "web": {
+      "favicon": "./assets/cita/avatar.png"
     }
   }
 }

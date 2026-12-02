@@ -70,6 +70,16 @@ export function idempotencyKey(req: Request): string {
   return k;
 }
 
+/**
+ * App Store 5.1.2(i) / KVKK: kişisel veri yapay zekâ sağlayıcısına (Anthropic, yurt dışı)
+ * yalnızca kullanıcının açık izniyle gönderilir. İzin yoksa 403 ai_consent_required.
+ */
+export async function requireAiConsent(db: SupabaseClient, userId: string): Promise<void> {
+  const { data, error } = await db.rpc("cita_ai_allowed", { p_user: userId });
+  if (error) throw new HttpError(500, "consent_check", error.message);
+  if (!data) throw new HttpError(403, "ai_consent_required", "Yapay zekâ özelliklerini kullanmak için veri paylaşımı iznini onaylaman gerekiyor.");
+}
+
 export type StudentProfile = { id: string; role: string; track: "YKS" | "LGS"; coach_id: string | null; full_name: string };
 
 export async function requireStudent(req: Request): Promise<Authed & { profile: StudentProfile }> {

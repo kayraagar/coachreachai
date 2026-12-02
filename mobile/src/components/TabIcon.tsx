@@ -1,10 +1,24 @@
 import type { ColorValue } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
-export function TabIcon({ name, color, size = 24 }: { name: "koc" | "program" | "gelisim" | "birebir"; color: ColorValue; size?: number }) {
+export type TabIconName = "anasayfa" | "koc" | "program" | "gelisim" | "birebir" | "profil";
+
+export function TabIcon({ name, color, size = 24 }: { name: TabIconName; color: ColorValue; size?: number }) {
   const s = { stroke: color, strokeWidth: 2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === "anasayfa" && (
+        <>
+          <Path d="M4 11.5 12 5l8 6.5" {...s} />
+          <Path d="M6 10v9h4.5v-5h3v5H18v-9" {...s} />
+        </>
+      )}
+      {name === "profil" && (
+        <>
+          <Circle cx="12" cy="8.5" r="3.5" {...s} />
+          <Path d="M5 19.5c1-3.4 3.8-5 7-5s6 1.6 7 5" {...s} />
+        </>
+      )}
       {name === "koc" && <Path d="M4 5h16v10H9l-5 4z" {...s} />}
       {name === "program" && (
         <>

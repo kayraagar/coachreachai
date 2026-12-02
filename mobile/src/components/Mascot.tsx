@@ -1,62 +1,66 @@
 /**
- * Çita maskotu: sportif, kararlı bir çita başı. Küçük boyutta (24px) da
- * okunabilsin diye az sayıda büyük şekil: turuncu yüz, beyaz ağız bölgesi,
- * çitanın imzası olan siyah "gözyaşı" çizgileri ve lacivert ter bandı.
+ * Çita maskotu — resmî karakter (bkz. docs/brand/cita-karakter/README.md).
+ * Şeffaf PNG pozlar mobile/assets/cita/ altında. Kodda dosya yolu değil,
+ * `pose` adı kullanılır. Eski `mood` değerleri uyumluluk için pozlara eşlenir.
  */
-import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
+import { Image, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 
+export const POSES = {
+  avatar: require("../../assets/cita/avatar.png"),
+  hazir: require("../../assets/cita/bust-hazir.png"),
+  kararli: require("../../assets/cita/bust-kararli.png"),
+  odakli: require("../../assets/cita/bust-odakli.png"),
+  dusunuyor: require("../../assets/cita/bust-dusunuyor.png"),
+  fikir: require("../../assets/cita/bust-fikir.png"),
+  kutluyor: require("../../assets/cita/bust-kutluyor.png"),
+  gururlu: require("../../assets/cita/bust-gururlu.png"),
+  gozkapali: require("../../assets/cita/bust-gozkapali.png"),
+  selam: require("../../assets/cita/full-selam.png"),
+  gosteriyor: require("../../assets/cita/full-gosteriyor.png"),
+  dusunuyorTam: require("../../assets/cita/full-dusunuyor.png"),
+  kutluyorTam: require("../../assets/cita/full-kutluyor.png"),
+  planliyor: require("../../assets/cita/full-planliyor.png"),
+  kosuyor: require("../../assets/cita/full-kosuyor.png"),
+} satisfies Record<string, ImageSourcePropType>;
+
+export type MascotPose = keyof typeof POSES;
+/** Eski API: normal → hazir, happy → kutluyor, focus → odakli. */
 export type MascotMood = "normal" | "happy" | "focus";
 
-export function Mascot({ size = 64, mood = "normal" }: { size?: number; mood?: MascotMood }) {
-  const eyeY = mood === "focus" ? 47 : 46;
+const MOOD_POSE: Record<MascotMood, MascotPose> = { normal: "hazir", happy: "kutluyor", focus: "odakli" };
+
+/** Küçük boyutta yüz okunsun diye `hazir` yerine kafa odaklı avatar kullanılır. */
+export function resolvePose(pose: MascotPose | undefined, mood: MascotMood | undefined, size: number): MascotPose {
+  const p = pose ?? MOOD_POSE[mood ?? "normal"];
+  return p === "hazir" && size <= 44 ? "avatar" : p;
+}
+
+export function Mascot({
+  size = 64, mood, pose, style,
+}: {
+  size?: number; mood?: MascotMood; pose?: MascotPose; style?: StyleProp<ViewStyle>;
+}) {
+  const p = resolvePose(pose, mood, size);
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="Çita">
-      {/* kulaklar */}
-      <Path d="M18 30 L26 8 L40 24 Z" fill="#E86410" />
-      <Path d="M82 30 L74 8 L60 24 Z" fill="#E86410" />
-      <Path d="M24 26 L27 15 L34 23 Z" fill="#2B1300" />
-      <Path d="M76 26 L73 15 L66 23 Z" fill="#2B1300" />
-      {/* yüz */}
-      <Ellipse cx="50" cy="54" rx="38" ry="36" fill="#FF7A1A" />
-      {/* benekler */}
-      <G fill="#2B1300">
-        <Circle cx="30" cy="34" r="2.6" />
-        <Circle cx="70" cy="34" r="2.6" />
-        <Circle cx="22" cy="52" r="2.4" />
-        <Circle cx="78" cy="52" r="2.4" />
-        <Circle cx="50" cy="28" r="2.2" />
-      </G>
-      {/* ter bandı (sportif) */}
-      <Rect x="14" y="36" width="72" height="8" rx="4" fill="#13294B" />
-      <Rect x="44" y="36" width="12" height="8" fill="#FFB547" />
-      {/* ağız bölgesi */}
-      <Ellipse cx="50" cy="70" rx="20" ry="15" fill="#FFF4E6" />
-      {/* gözler */}
-      {mood === "happy" ? (
-        <G stroke="#0E1B33" strokeWidth={3.5} strokeLinecap="round" fill="none">
-          <Path d={`M30 ${eyeY + 2} Q36 ${eyeY - 4} 42 ${eyeY + 2}`} />
-          <Path d={`M58 ${eyeY + 2} Q64 ${eyeY - 4} 70 ${eyeY + 2}`} />
-        </G>
-      ) : (
-        <G>
-          <Ellipse cx="36" cy={eyeY + 2} rx="5.5" ry={mood === "focus" ? 3.6 : 5.5} fill="#0E1B33" />
-          <Ellipse cx="64" cy={eyeY + 2} rx="5.5" ry={mood === "focus" ? 3.6 : 5.5} fill="#0E1B33" />
-          <Circle cx="37.6" cy={eyeY} r="1.6" fill="#FFFFFF" />
-          <Circle cx="65.6" cy={eyeY} r="1.6" fill="#FFFFFF" />
-        </G>
-      )}
-      {/* gözyaşı çizgileri */}
-      <Path d="M33 52 Q31 62 37 72" stroke="#2B1300" strokeWidth={3.2} fill="none" strokeLinecap="round" />
-      <Path d="M67 52 Q69 62 63 72" stroke="#2B1300" strokeWidth={3.2} fill="none" strokeLinecap="round" />
-      {/* burun ve ağız */}
-      <Path d="M44 62 L56 62 L50 69 Z" fill="#2B1300" />
-      <Path
-        d={mood === "happy" ? "M42 74 Q50 82 58 74" : "M44 75 Q50 78 56 75"}
-        stroke="#2B1300"
-        strokeWidth={2.6}
-        fill="none"
-        strokeLinecap="round"
-      />
-    </Svg>
+    <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "flex-end" }, style]} accessibilityRole="image" accessibilityLabel="Çita">
+      <Image source={POSES[p]} style={{ width: size, height: size }} resizeMode="contain" />
+    </View>
+  );
+}
+
+/** Yuvarlak rozet içinde Çita (sohbet avatarı vb.). Yüz rozeti dolduracak şekilde hafif büyütülür. */
+export function MascotAvatar({ size = 36, pose = "avatar" }: { size?: number; pose?: MascotPose }) {
+  const img = size * 1.18;
+  return (
+    <View
+      style={{
+        width: size, height: size, borderRadius: size / 2, overflow: "hidden", alignItems: "center",
+        backgroundColor: "rgba(255, 154, 61, 0.16)", borderWidth: 1.5, borderColor: "rgba(255, 181, 71, 0.55)",
+      }}
+      accessibilityRole="image"
+      accessibilityLabel="Çita"
+    >
+      <Image source={POSES[pose === "hazir" ? "avatar" : pose]} style={{ width: img, height: img, marginTop: size * 0.02 }} resizeMode="contain" />
+    </View>
   );
 }

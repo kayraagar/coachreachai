@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { Redirect, Tabs } from "expo-router";
 import { Alert } from "react-native";
-import { TabIcon } from "@/components/TabIcon";
+import { TabBar } from "@/components/TabBar";
 import { Loading } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { importPendingDraft } from "@/lib/afterAuth";
-import { colors } from "@/lib/theme";
+import { colors, fonts } from "@/lib/theme";
 
 export default function TabsLayout() {
   const { ready, session, profile } = useAuth();
@@ -24,21 +24,21 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
-        headerStyle: { backgroundColor: colors.bg },
+        headerStyle: { backgroundColor: "#0D1730" },
         headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: "800" },
+        headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17 },
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: colors.bgDeep, borderTopColor: colors.line },
-        tabBarActiveTintColor: colors.orange,
-        tabBarInactiveTintColor: colors.muted,
-        sceneStyle: { backgroundColor: colors.bg },
+        sceneStyle: { backgroundColor: "transparent" },
+        animation: "shift",
       }}
     >
-      <Tabs.Screen name="koc" options={{ title: "Koç", tabBarIcon: ({ color }) => <TabIcon name="koc" color={color} /> }} />
-      <Tabs.Screen name="program" options={{ title: "Program", tabBarIcon: ({ color }) => <TabIcon name="program" color={color} /> }} />
-      <Tabs.Screen name="gelisim" options={{ title: "Gelişim", tabBarIcon: ({ color }) => <TabIcon name="gelisim" color={color} /> }} />
-      <Tabs.Screen name="birebir" options={{ title: "Bire Bir", tabBarIcon: ({ color }) => <TabIcon name="birebir" color={color} /> }} />
+      <Tabs.Screen name="anasayfa" options={{ title: "Ana Sayfa", headerShown: false }} />
+      <Tabs.Screen name="koc" options={{ title: "Koç" }} />
+      <Tabs.Screen name="program" options={{ title: "Program" }} />
+      <Tabs.Screen name="gelisim" options={{ title: "Gelişim" }} />
+      <Tabs.Screen name="profil" options={{ title: "Profil" }} />
     </Tabs>
   );
 }

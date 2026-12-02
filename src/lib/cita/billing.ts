@@ -6,7 +6,7 @@
  * KEZ yapılır; tekrar gelen olay kayıtlı sonucu döndürür.
  *
  * Paket kuralları:
- * - 14 günlük Çita+ denemesi: öğrenci başına bir kez, yalnızca ücretsizken.
+ * - Çita+ ücretsiz denemesi şu an KAPALI (trialDays: 0). Açılırsa: öğrenci başına bir kez, yalnızca ücretsizken.
  * - Çita+ → Bire Bir: aynı abonelik grubu (Apple) / aynı abonelik, farklı temel
  *   plan (Google). Yükseltmede Çita+ yenilemesi durur (will_renew=false) ve kalan
  *   süre mağaza tarafından mahsup edilir; veritabanında aynı öğrencide birden
@@ -18,14 +18,14 @@ import { randomUUID } from "node:crypto";
 import { HttpError, serviceClient } from "./server";
 
 export const PRODUCTS = {
-  cita_plus_monthly: { tier: "plus", periodDays: 30, trialDays: 14, label: "Çita+ (aylık)" },
+  cita_plus_monthly: { tier: "plus", periodDays: 30, trialDays: 0, label: "Çita+ (aylık)" },
   cita_birebir_monthly: { tier: "bire_bir", periodDays: 30, trialDays: 0, label: "Çita Bire Bir (aylık)" },
 } as const;
 export type ProductId = keyof typeof PRODUCTS;
 
 /** Yalnızca TEST sağlayıcısında gösterilir; gerçek fiyatı mağaza ekranı gösterir. */
 export const TEST_PRICES: Record<ProductId, string> = {
-  cita_plus_monthly: "TEST fiyatı: ₺249,99/ay",
+  cita_plus_monthly: "TEST fiyatı: ₺499,99/ay",
   cita_birebir_monthly: "TEST fiyatı: ₺2.499,00/ay",
 };
 

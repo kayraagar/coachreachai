@@ -22,6 +22,25 @@ export async function assignCoach(_prev: FormResult, formData: FormData): Promis
   return { ok: true };
 }
 
+const REQUEST_STATUSES = ["new", "contacted", "matched", "closed"];
+
+/** Bire Bir koçluk talebinin durumunu günceller (RLS: yalnızca is_admin). */
+export async function updateCoachingRequest(_prev: FormResult, formData: FormData): Promise<FormResult> {
+  const supabase = await createClient();
+  const id = String(formData.get("id") || "");
+  const status = String(formData.get("status") || "");
+  if (!REQUEST_STATUSES.includes(status)) return { error: "Geçersiz durum." };
+  const { data, error } = await supabase
+    .from("coaching_requests")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
+  if (error) return { error: "Güncellenemedi: " + error.message };
+  if (!data?.length) return { error: "Talep bulunamadı ya da yetkin yok." };
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
 const LEVELS = ["başlangıç", "orta", "ileri", "tümü"];
 const TYPES = ["kitap", "soru bankası", "video", "deneme", "site", "uygulama", "diğer"];
 

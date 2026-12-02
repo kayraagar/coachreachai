@@ -1,0 +1,123 @@
+-- =============================================================================
+-- 019 — Kaynak kataloğu: ilk öneriler (soru bankası, branş denemesi, genel deneme)
+-- Web'deki kaynak öneri rehberlerinden derlendi (Kasım 2026'da okundu). Rehberler
+-- çoğunlukla kitap adı değil yayınevi + seviye verdiği için başlık 'Yayınevi · Ders
+-- türü' biçimindedir. url = önerinin geldiği sayfa; source_name = yayınevi.
+-- Yönetici panelinden düzenlenebilir/kapatılabilir (approved). Tekrar çalıştırmak
+-- kopya oluşturmaz.
+-- =============================================================================
+
+create unique index if not exists resources_unique_title on public.resources (exam, subject, type, title);
+
+with seed(exam, exam_part, subject, level, type, title, source_name, notes, url) as (values
+  -- ---------------- TYT soru bankaları ----------------
+  ('YKS','TYT','Türkçe','orta','soru bankası','345 Yayınları · TYT Türkçe soru bankası','345 Yayınları','Orta-ileri seviye.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Türkçe','ileri','soru bankası','Bilgi Sarmal · TYT Türkçe soru bankası','Bilgi Sarmal','Netin 25+ ise.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','başlangıç','soru bankası','Tonguç · TYT Türkçe soru bankası','Tonguç Akademi','Net 0–15 aralığı için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','orta','soru bankası','Hız ve Renk · TYT Türkçe soru bankası','Hız ve Renk','Net 15–25 aralığı için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','ileri','soru bankası','Apotemi · TYT Türkçe ve paragraf','Apotemi','Net 32+ için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','başlangıç','soru bankası','Paragrafik · Paragraf soru bankası','Paragrafik','Paragrafa yeni başlayanlar (net 0–15).','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','orta','soru bankası','Yayın Denizi PRO · Paragraf','Yayın Denizi','Paragraf, net 15–25.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Matematik','başlangıç','soru bankası','Alt Yapı · TYT Matematik fasikülleri','Alt Yapı','Temeli zayıf olanlar (net 0–5).','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','başlangıç','soru bankası','Yarı Çap · TYT Matematik','Yarı Çap','Başlangıç seviyesi.','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','orta','soru bankası','Merkez Yayınları · TYT Matematik','Merkez Yayınları','Orta seviye (net 5–15).','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','orta','soru bankası','Hız ve Renk · TYT Matematik','Hız ve Renk','Net 15–25.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Bilgi Sarmal · TYT Matematik soru bankası','Bilgi Sarmal','Net 25–35.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Orijinal · TYT Matematik','Orijinal Yayınları','İleri seviye.','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Acil Matematik · TYT','Acil Yayınları','Net 35+ için.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Apotemi · TYT Matematik','Apotemi','Zor soru pratiği.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Fizik','orta','soru bankası','Bilgenç · TYT Fizik soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Fizik','orta','soru bankası','345 Yayınları · TYT Fizik soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Fizik','tümü','soru bankası','Palme · TYT Fen konu + test','Palme','Konu anlatımı ve test birlikte.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Kimya','orta','soru bankası','Bilgenç · TYT Kimya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Kimya','orta','soru bankası','345 Yayınları · TYT Kimya soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Kimya','tümü','soru bankası','Palme · TYT Kimya','Palme','Görsel anlatımıyla öneriliyor.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Biyoloji','orta','soru bankası','Bilgenç · TYT Biyoloji soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Biyoloji','tümü','soru bankası','Palme · TYT Biyoloji','Palme','Görsel anlatımıyla öneriliyor.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Biyoloji','orta','soru bankası','Bilgi Sarmal · TYT Biyoloji','Bilgi Sarmal','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Tarih','orta','soru bankası','345 Yayınları · TYT Tarih soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Tarih','orta','soru bankası','Benim Hocam · Tarih konu + soru','Benim Hocam','Video destekli.','https://sinavtime.com/yks-tyt-ayt-tarih-kitap-onerileri/'),
+  ('YKS','TYT','Tarih','tümü','soru bankası','3D Yayınları · TYT-AYT Tarih','3D Yayınları','TYT ve AYT ortak kaynak.','https://sinavtime.com/yks-tyt-ayt-tarih-kitap-onerileri/'),
+  ('YKS','TYT','Coğrafya','orta','soru bankası','345 Yayınları · TYT Coğrafya soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Coğrafya','orta','soru bankası','Bilgenç · TYT Coğrafya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Coğrafya','tümü','soru bankası','Yediiklim · TYT Sosyal Bilimler','Yediiklim','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Felsefe','orta','soru bankası','345 Yayınları · TYT Felsefe soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Felsefe','tümü','soru bankası','Yediiklim · TYT Sosyal Bilimler','Yediiklim','Felsefe ve din dahil.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Din Kültürü','tümü','soru bankası','Hız ve Renk · Felsefe ve Din Kültürü','Hız ve Renk','','https://rehberpanda.com/blog/2026-yks-en-iyi-soru-bankasi-onerileri/'),
+  -- ---------------- AYT soru bankaları ----------------
+  ('YKS','AYT','Matematik (AYT)','başlangıç','soru bankası','Orijinal · AYT Matematik','Orijinal Yayınları','Net 0–10.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Matematik (AYT)','orta','soru bankası','Limit · AYT Matematik','Limit Yayınları','Net 10–20.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','orta','soru bankası','Bilgi Sarmal · AYT Matematik','Bilgi Sarmal','Net 10–20.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Karekök · AYT Matematik','Karekök','Net 20–30.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Acil Yayınları · AYT Matematik','Acil Yayınları','İleri seviye.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Apotemi · AYT Matematik','Apotemi','Net 30+.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','orta','soru bankası','Bilgenç · AYT Fizik soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Fizik (AYT)','orta','soru bankası','Esen · AYT Fizik','Esen Yayınları','Dengeli zorluk.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','ileri','soru bankası','Kafadengi · AYT Fizik','Kafadengi','İleri seviye.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','ileri','soru bankası','Acil Yayınları · AYT Fizik','Acil Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Kimya (AYT)','orta','soru bankası','Bilgenç · AYT Kimya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Kimya (AYT)','orta','soru bankası','Palme · AYT Kimya','Palme','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Kimya (AYT)','ileri','soru bankası','Kafadengi · AYT Kimya','Kafadengi','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Biyoloji (AYT)','orta','soru bankası','Bilgenç · AYT Biyoloji soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Biyoloji (AYT)','orta','soru bankası','Palme · AYT Biyoloji','Palme','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Biyoloji (AYT)','ileri','soru bankası','Esen · AYT Biyoloji','Esen Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Edebiyat','başlangıç','soru bankası','Benim Hocam · AYT Edebiyat','Benim Hocam','Video destekli, başlangıç-orta.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Edebiyat','orta','soru bankası','Palme · AYT Edebiyat','Palme','','https://www.bilgenc.com/ayt-edebiyat-kitap-onerileri/'),
+  ('YKS','AYT','Edebiyat','ileri','soru bankası','Bilgi Sarmal · AYT Edebiyat','Bilgi Sarmal','Eser-yazar ve yorum soruları bol.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','Hız ve Renk · AYT Tarih','Hız ve Renk','Kronolojik sıra, harita ve görsel sorular.','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','FDD · AYT Tarih','FDD Yayınları','Kronoloji odaklı.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','Bilgi Sarmal · AYT Tarih','Bilgi Sarmal','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Coğrafya (AYT)','orta','soru bankası','Palme · AYT Coğrafya','Palme','Türkiye ve dünya coğrafyası dengeli.','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Coğrafya (AYT)','orta','soru bankası','FDD · AYT Coğrafya','FDD Yayınları','Harita ve tablo soruları.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Coğrafya (AYT)','tümü','soru bankası','3D Yayınları · AYT Coğrafya','3D Yayınları','','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Felsefe Grubu (AYT)','orta','soru bankası','345 Yayınları · Felsefe grubu soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  -- ---------------- YKS branş denemeleri ----------------
+  ('YKS','TYT','Türkçe','tümü','deneme','Bilgi Sarmal · TYT Türkçe branş denemeleri','Bilgi Sarmal','Konuyu bitirdikten sonra; soru bankasının yerine geçmez.','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Matematik','tümü','deneme','Bilgi Sarmal · TYT Matematik branş denemeleri','Bilgi Sarmal','','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Matematik','tümü','deneme','Marka Yayınları · TYT Geometri denemeleri','Marka Yayınları','Geometri branş denemesi.','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Fizik','tümü','deneme','3D Yayınları · TYT Simülasyon Fizik denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Kimya','tümü','deneme','3D Yayınları · TYT Simülasyon Kimya denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Tarih','tümü','deneme','Bilgi Sarmal · TYT Sosyal Bilimler branş denemeleri','Bilgi Sarmal','Tarih, coğrafya, felsefe, din.','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Coğrafya','tümü','deneme','3D Yayınları · TYT Sosyal Bilimler simülasyon denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','AYT','Matematik (AYT)','tümü','deneme','Ergi Yayınları · AYT Matematik denemeleri','Ergi Yayınları','','https://www.kitapisler.com/YKS-Denemeleri-1258'),
+  ('YKS','AYT','Fizik (AYT)','tümü','deneme','Aydın Yayınları · AYT Fizik branş denemeleri','Aydın Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Kimya (AYT)','tümü','deneme','Bilgi Sarmal · AYT Kimya branş denemeleri','Bilgi Sarmal','','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','AYT','Kimya (AYT)','tümü','deneme','Ferrum Yayınları · AYT Kimya branş denemeleri','Ferrum Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Biyoloji (AYT)','tümü','deneme','Edu Yayınları · AYT Biyoloji branş denemeleri','Edu Yayınları','','https://www.kitapisler.com/YKS-Denemeleri-1258'),
+  -- ---------------- YKS genel denemeler ----------------
+  ('YKS','TYT','Genel','tümü','deneme','3D Yayınları · TYT genel denemeleri','3D Yayınları','ÖSYM tarzına yakın.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Genel','tümü','deneme','Limit · TYT genel denemeleri','Limit Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Genel','başlangıç','deneme','ENS · TYT denemeleri','ENS Yayınları','Kolay seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','orta','deneme','Hız ve Renk · TYT denemeleri','Hız ve Renk','Orta seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','orta','deneme','Mikro Orijinal · TYT denemeleri','Orijinal Yayınları','Orta seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','ileri','deneme','Yayın Denizi PRO · TYT denemeleri','Yayın Denizi','İleri seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','AYT','Genel','tümü','deneme','Limit · AYT genel denemeleri','Limit Yayınları','2 haftada bir AYT denemesi önerilir.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Genel','tümü','deneme','3D Yayınları · AYT genel denemeleri','3D Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Genel','tümü','deneme','Bilgi Sarmal · AYT genel denemeleri','Bilgi Sarmal','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  -- ---------------- LGS soru bankaları ----------------
+  ('LGS','LGS','Matematik','orta','soru bankası','Nitelik · LGS Matematik soru bankası','Nitelik Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Fenomen · LGS Matematik soru bankası','Fenomen Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Hız Yayınları · 8. sınıf Matematik soru bankası','Hız Yayınları','Yeni nesil sorulara geçiş.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Okyanus · 8. sınıf Matematik soru bankası','Okyanus Yayınları','Video çözümlü.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','ileri','soru bankası','Nitelik · Nitelikli Matematik soru bankası','Nitelik Yayınları','Üst seviye.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','Nitelik · LGS Fen Bilimleri soru bankası','Nitelik Yayınları','Deney temelli sorular.','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','KR Akademi · 8. sınıf Fen çeyrek fasikülleri','KR Akademi','','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','ileri','soru bankası','Nitelik · Fen Bilimleri Nitelikli Sorular','Nitelik Yayınları','Üst düzey sorular.','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','Hız ve Renk · Fen Bilimleri soru bankası','Hız ve Renk','','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Türkçe','başlangıç','soru bankası','Editör · Paragrafın Ritmi','Editör Yayınları','Paragrafa başlangıç.','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','Türkçe','orta','soru bankası','Nitelik · Süper Paragraf','Nitelik Yayınları','','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','Türkçe','ileri','soru bankası','Okyanus · Master Türkçe soru bankası','Okyanus Yayınları','İleri seviye.','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','T.C. İnkılap Tarihi','orta','soru bankası','Okyanus · İnkılap Tarihi soru bankası','Okyanus Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','T.C. İnkılap Tarihi','orta','soru bankası','Karekök · İnkılap Tarihi soru bankası','Karekök','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  -- ---------------- LGS denemeler ----------------
+  ('LGS','LGS','Matematik','ileri','deneme','Nitelik · LGS Matematik denemeleri','Nitelik Yayınları','20 deneme.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Fen Bilimleri','tümü','deneme','Nitelik · LGS Fen Bilimleri denemeleri','Nitelik Yayınları','20 deneme.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Türkçe','tümü','deneme','Nitelik · LGS Türkçe denemeleri','Nitelik Yayınları','20 deneme.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Genel','tümü','deneme','Nitelik · LGS 20''li deneme','Nitelik Yayınları','','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','ileri','deneme','Nitelik · LGS Nitelikli deneme','Nitelik Yayınları','Nitelikli soru ağırlıklı.','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','tümü','deneme','Tonguç Akademi · LGS denemeleri','Tonguç Akademi','','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','tümü','deneme','Hız ve Renk · LGS deneme seti','Hız ve Renk','15 deneme.','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/')
+)
+insert into public.resources (exam, exam_part, subject, level, type, title, source_name, notes, url, approved, last_checked)
+select exam, exam_part, subject, level, type, title, source_name, notes, url, true, date '2026-11-27' from seed
+on conflict (exam, subject, type, title) do nothing;

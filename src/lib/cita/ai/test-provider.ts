@@ -148,7 +148,8 @@ export class TestProvider implements AiProvider {
     });
   }
 
-  async webSearch(query: string): Promise<WebResult[]> {
-    return [{ title: `TEST arama sonucu: ${query}`, url: `https://example.com/test-arama?q=${encodeURIComponent(query)}` }];
+  /** Test sağlayıcı web'de arama yapmaz; sahte bağlantı üretmez (kaynaklar katalogdan gelir). */
+  async webSearch(): Promise<WebResult[]> {
+    return [];
   }
 }

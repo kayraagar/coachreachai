@@ -6,8 +6,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomUUID } from "expo-crypto";
 import {
-  generateWeekPlan, planSummary, suggestedWeeklyTarget, istanbulDate, addDays,
-  type OnboardingProfile, type WeekPlan,
+  generateWeekPlan, generateSeasonPlan, nextExamDate, planSummary, suggestedWeeklyTarget, istanbulDate, addDays,
+  type OnboardingProfile, type SeasonPlan, type WeekPlan,
 } from "@cita/core";
 import { supabase } from "./supabase";
 
@@ -44,6 +44,11 @@ export function draftPlan(d: Draft): WeekPlan {
   return generateWeekPlan(d.profile, d.startDate);
 }
 
+/** Bir sonraki YKS/LGS gününe kadar dönem planı. */
+export function draftSeason(d: Draft): SeasonPlan {
+  return generateSeasonPlan(d.profile, d.startDate, nextExamDate(d.profile.track, d.startDate));
+}
+
 export type ImportResult = { status: "imported" | "already_imported" | "plan_exists"; task_count: number };
 
 export async function importDraft(d: Draft): Promise<ImportResult> {
@@ -57,6 +62,16 @@ export async function importDraft(d: Draft): Promise<ImportResult> {
     p_target_minutes: target,
   });
   if (error) throw new Error(error.message);
+  const result = data as ImportResult;
+  if (result.status !== "plan_exists") {
+    // Dönem planı girdileri (Çita+ sonraki haftaları bunlardan üretir). Hata programı engellemez.
+    const { error: inErr } = await supabase.rpc("cita_save_plan_inputs", {
+      p_profile: d.profile,
+      p_season_start: d.startDate,
+      p_exam_date: nextExamDate(d.profile.track, d.startDate),
+    });
+    if (inErr) console.warn("[cita] plan girdileri kaydedilemedi", inErr.message);
+  }
   await clearDraft();
-  return data as ImportResult;
+  return result;
 }

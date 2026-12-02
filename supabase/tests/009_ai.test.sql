@@ -32,7 +32,7 @@ begin
   perform tests.eq((select count(*)::int from public.chat_messages), 0, 'coach cannot read private chats');
   perform tests.logout();
 
-  -- Foto kotası: ücretsiz 3/gün
+  -- Foto kotası: ücretsiz toplam 3
   perform tests.login(v_s);
   perform tests.eq((public.cita_photo_quota()->>'limit')::int, 3, 'free limit 3');
   for i in 1..3 loop
@@ -59,16 +59,15 @@ begin
   perform tests.eq(r->>'outcome', 'reserved', 'refunded slot usable');
   perform tests.logout();
 
-  -- Gün değişimi: dünün kullanımı bugünü etkilemez
-  update public.photo_usage set day = day - 1 where student_id = v_s;
+  -- Ücretsiz hak toplamdır (014): gün değişince yenilenmez. Günlük yenileme 014 testinde (Çita+).
   perform tests.login(v_s);
-  perform tests.eq((public.cita_photo_quota()->>'used')::int, 0, 'new Istanbul day resets usage');
+  perform tests.eq(public.cita_photo_quota()->>'period', 'total', 'free quota is lifetime total');
   perform tests.eq(public.cita_today(), (now() at time zone 'Europe/Istanbul')::date, 'quota day is Europe/Istanbul');
   perform tests.logout();
 
   -- Çita+: 15 hak, defter yazabilir; ücretsiz yazamaz
   perform tests.login(v_plus);
-  perform tests.eq((public.cita_photo_quota()->>'limit')::int, 15, 'plus limit 15');
+  perform tests.eq((public.cita_photo_quota()->>'limit')::int, 10, 'plus limit 10 (017)');
   insert into public.mistakes (student_id, subject, topic, error_type, error_type_confirmed) values (v_plus, 'Matematik', 'Problemler', 'islem', true);
   perform tests.logout();
   perform tests.login(v_coach);

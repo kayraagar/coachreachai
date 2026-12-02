@@ -1,10 +1,12 @@
 import { importDraft, loadDraft, type ImportResult } from "./draft";
+import { flushPendingTerms } from "./consent";
 
 /**
  * Giriş/kayıt sonrası: cihazdaki taslak varsa hesaba aktar.
  * Ağ hatasında taslak cihazda kalır ve aynı requestId ile tekrar denenir.
  */
 export async function importPendingDraft(): Promise<{ result: ImportResult | null; message: string | null }> {
+  await flushPendingTerms().catch(() => undefined); // kayıtta onaylanan koşullar (e-posta doğrulaması sonrası)
   const draft = await loadDraft();
   if (!draft) return { result: null, message: null };
   const result = await importDraft(draft);

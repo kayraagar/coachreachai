@@ -12,7 +12,7 @@ export default function Index() {
   if (configMissing) {
     return (
       <Screen>
-        <Mascot size={72} mood="focus" />
+        <Mascot size={90} pose="dusunuyorTam" />
         <H1>Yapılandırma eksik</H1>
         <P>EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY ve EXPO_PUBLIC_API_URL değişkenlerini mobile/.env dosyasına ekle (bkz. mobile/README.md).</P>
       </Screen>
@@ -25,7 +25,7 @@ export default function Index() {
     return (
       <Screen>
         <View style={{ alignItems: "center", marginTop: space(10) }}>
-          <Mascot size={96} />
+          <Mascot size={140} pose="gosteriyor" />
         </View>
         <H1>Koç paneli web&apos;de</H1>
         <P>Çita mobil uygulaması öğrenci ve veli içindir. Koç hesabınla CoachReachAI web panelinden devam et.</P>
@@ -34,5 +34,5 @@ export default function Index() {
       </Screen>
     );
   }
-  return <Redirect href="/koc" />;
+  return <Redirect href="/anasayfa" />;
 }

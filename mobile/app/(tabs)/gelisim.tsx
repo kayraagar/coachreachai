@@ -1,16 +1,30 @@
-import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { addDays, BADGES, computeStreak, ERROR_TYPES, istanbulDate, type BadgeKey, type NetSeries, type Pattern } from "@cita/core";
-import { Button, Card, Row } from "@/components/ui";
+import { Button, Card, ProgressBar, Row } from "@/components/ui";
 import { Mascot } from "@/components/Mascot";
+import { Pop } from "@/components/motion";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { thisWeek, useWeek } from "@/lib/data";
-import { colors, space, type } from "@/lib/theme";
+import { colors, fonts, glow, radius, space, type } from "@/lib/theme";
 
 type Mistake = { id: string; subject: string; topic: string | null; error_type: keyof typeof ERROR_TYPES | null; error_type_confirmed: boolean; next_review_date: string | null };
+
+function Bar({ ratio, delay }: { ratio: number; delay: number }) {
+  const h = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.sequence([Animated.delay(delay), Animated.spring(h, { toValue: ratio, friction: 6, tension: 60, useNativeDriver: false })]).start();
+  }, [h, ratio, delay]);
+  return (
+    <Animated.View style={{ width: "62%", height: h.interpolate({ inputRange: [0, 1], outputRange: [4, 70] }), borderRadius: 6, overflow: "hidden" }}>
+      <LinearGradient colors={["#FFB547", "#FF7A1A", "#8B6CFF"]} style={{ flex: 1 }} />
+    </Animated.View>
+  );
+}
 
 function Bars({ s }: { s: NetSeries }) {
   const max = Math.max(1, ...s.points.map((p) => p.net));
@@ -19,16 +33,18 @@ function Bars({ s }: { s: NetSeries }) {
       <Row style={{ justifyContent: "space-between" }}>
         <Text style={type.h3}>{s.key}</Text>
         {s.delta !== null ? (
-          <Text style={{ color: s.delta >= 0 ? colors.success : colors.danger, fontWeight: "800" }}>{s.delta >= 0 ? "+" : ""}{s.delta} net</Text>
+          <View style={{ backgroundColor: s.delta >= 0 ? "rgba(60,214,143,0.15)" : "rgba(255,90,106,0.15)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <Text style={{ color: s.delta >= 0 ? colors.success : colors.danger, fontFamily: fonts.bold, fontSize: 13 }}>{s.delta >= 0 ? "▲ +" : "▼ "}{s.delta} net</Text>
+          </View>
         ) : (
           <Text style={type.small}>Karşılaştırma için 2. deneme gerekli</Text>
         )}
       </Row>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 90, marginTop: space(2) }}>
-        {s.points.slice(-8).map((p) => (
-          <View key={p.examId} style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ color: colors.muted, fontSize: 10 }}>{p.net}</Text>
-            <View style={{ width: "70%", height: Math.max(4, (Math.max(0, p.net) / max) * 70), backgroundColor: colors.orange, borderRadius: 4 }} />
+        {s.points.slice(-8).map((p, i) => (
+          <View key={p.examId} style={{ flex: 1, alignItems: "center", gap: 3 }}>
+            <Text style={{ color: colors.text, fontSize: 10, fontFamily: fonts.semibold }}>{p.net}</Text>
+            <Bar ratio={Math.max(0, p.net) / max} delay={i * 70} />
             <Text style={{ color: colors.muted, fontSize: 9 }}>{p.date.slice(5)}</Text>
           </View>
         ))}
@@ -79,28 +95,39 @@ export default function Gelisim() {
   const pct = week.target ? Math.min(100, Math.round((week.minutes / week.target) * 100)) : 0;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.orange} />}>
-      <Row>
-        <Card style={{ flex: 1 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: "transparent" }} contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.orange} />}>
+      <Row style={{ flexWrap: "nowrap", alignItems: "stretch" }}>
+        <Card accent={streak.current > 0} style={{ flex: 1 }}>
           <Text style={type.label}>Seri</Text>
-          <Text style={[type.h1, { color: colors.orange }]}>{streak.current} gün</Text>
-          <Text style={type.small}>En iyi: {streak.best} · dinlenme günleri seriyi bozmaz</Text>
+          <Row style={{ flexWrap: "nowrap", gap: 6, marginTop: 4 }}>
+            <Pop><Text style={{ fontSize: 28 }}>🔥</Text></Pop>
+            <Text style={[type.h1, { color: colors.orangeSoft }]}>{streak.current}</Text>
+            <Text style={[type.small, { color: colors.text, fontFamily: fonts.semibold }]}>gün</Text>
+          </Row>
+          <Text style={[type.small, { marginTop: 4 }]}>En iyi: {streak.best} · dinlenme günleri seriyi bozmaz</Text>
         </Card>
         <Card style={{ flex: 1 }}>
           <Text style={type.label}>Haftalık hedef</Text>
-          <Text style={type.h1}>%{pct}</Text>
+          <Text style={[type.h1, { marginTop: 4 }]}>%{pct}</Text>
+          <View style={{ marginVertical: space(2) }}>
+            <ProgressBar value={pct / 100} color="ai" height={8} />
+          </View>
           <Text style={type.small}>{week.minutes}/{week.target ?? "—"} dk</Text>
         </Card>
       </Row>
 
       <Text style={[type.h2, { marginTop: space(2) }]}>Rozetler</Text>
       <Row>
-        {(Object.keys(BADGES) as BadgeKey[]).map((k) => (
-          <View key={k} style={{ alignItems: "center", width: 100, opacity: badges.includes(k) ? 1 : 0.35 }}>
-            <Mascot size={44} mood={badges.includes(k) ? "happy" : "normal"} />
-            <Text style={[type.small, { textAlign: "center", color: colors.text, fontWeight: "700" }]}>{BADGES[k].title}</Text>
+        {(Object.keys(BADGES) as BadgeKey[]).map((k, i) => (
+          <Pop key={k} delay={i * 70}>
+          <View style={{ alignItems: "center", width: 100, opacity: badges.includes(k) ? 1 : 0.4 }}>
+            <View style={[{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: badges.includes(k) ? colors.orangeSoft : colors.line, backgroundColor: "rgba(10,18,36,0.6)", marginBottom: 6 }, badges.includes(k) && glow(colors.orange, 12, 0.5, 0)]}>
+              <Mascot size={52} pose={badges.includes(k) ? "kutluyor" : "hazir"} />
+            </View>
+            <Text style={[type.small, { textAlign: "center", color: colors.text, fontFamily: fonts.semibold }]}>{BADGES[k].title}</Text>
             <Text style={[type.small, { textAlign: "center", fontSize: 11 }]}>{BADGES[k].description}</Text>
           </View>
+          </Pop>
         ))}
       </Row>
 
@@ -108,7 +135,12 @@ export default function Gelisim() {
         <Text style={type.h2}>Denemeler</Text>
         <Button small title="+ Deneme ekle" onPress={() => router.push("/deneme")} />
       </Row>
-      {series.length === 0 ? <Card><Text style={type.body}>İlk denemeni ekle; netlerini yalnızca aynı deneme türüyle karşılaştırırım.</Text></Card> : null}
+      {series.length === 0 ? (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+          <Mascot size={84} pose="dusunuyorTam" />
+          <Text style={[type.body, { flex: 1 }]}>İlk denemeni ekle; netlerini yalnızca aynı deneme türüyle karşılaştırırım.</Text>
+        </Card>
+      ) : null}
       {series.map((s) => <Bars key={s.key} s={s} />)}
 
       <Text style={[type.h2, { marginTop: space(4) }]}>Yanlış defteri ve tekrar</Text>

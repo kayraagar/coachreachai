@@ -8,6 +8,7 @@ import { ERROR_TYPES, type ErrorType, type Tier } from "@cita/core";
 import { api, ApiError } from "@/lib/api";
 import { colors, space, type } from "@/lib/theme";
 import { Button, Card, Chip, Row, TestBadge } from "./ui";
+import { ReportAnswer } from "@/components/ReportAnswer";
 
 export type PhotoRequestView = {
   id: string;
@@ -16,6 +17,8 @@ export type PhotoRequestView = {
   topic: string | null;
   questionText: string | null;
   hint: string | null;
+  /** Okunamayınca hak iade edildi mi (iade tavanı dolduysa false). */
+  refunded?: boolean;
   provider: string | null;
 };
 
@@ -29,7 +32,10 @@ export function PhotoCard({ request, tier, onUpsell }: { request: PhotoRequestVi
   if (request.status !== "hint") {
     return (
       <Card>
-        <Text style={type.body}>Bu fotoğrafı okuyamadım{request.hint ? `: ${request.hint}` : "."} Hakkın düşmedi; daha net, düz ve aydınlık çekip tekrar gönder.</Text>
+        <Text style={type.body}>Bu fotoğrafı okuyamadım{request.hint ? `: ${request.hint}` : "."}{" "}
+          {request.refunded === false && request.status === "unreadable"
+            ? "İade hakkın dolduğu için bu fotoğraf hakkından düştü; göndermeden önce sorunun net okunduğundan emin ol."
+            : "Hakkın iade edildi; daha net, düz ve aydınlık çekip tekrar gönder."}</Text>
       </Card>
     );
   }
@@ -68,6 +74,7 @@ export function PhotoCard({ request, tier, onUpsell }: { request: PhotoRequestVi
       {request.questionText ? <Text style={[type.small, { marginVertical: space(1) }]}>{request.questionText}</Text> : null}
       <Text style={[type.h3, { color: colors.orangeSoft }]}>İpucu</Text>
       <Text style={type.body}>{request.hint}</Text>
+      {request.provider && request.provider !== "test" ? <ReportAnswer photoRequestId={request.id} /> : null}
       {!solution ? (
         <Button small kind="secondary" title="Tam Çözümü Göster" loading={busy} onPress={showSolution} />
       ) : (

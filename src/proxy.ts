@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // /api/cita: mobil API kendi Bearer kimlik doğrulamasını yapar (çerez yok),
 // bu yüzden çerez tabanlı giriş yönlendirmesinden muaftır.
-const PUBLIC_PATHS = ["/giris", "/kayit", "/auth", "/offline", "/manifest.webmanifest", "/sw.js", "/api/cita"];
+// /cita: Çita mobil uygulamasının herkese açık yasal ve destek sayfaları (App Store gizlilik/destek adresleri).
+const PUBLIC_PATHS = ["/giris", "/kayit", "/auth", "/offline", "/manifest.webmanifest", "/sw.js", "/api/cita", "/cita"];
 
 // Geliştirmede mobil uygulamayı bilgisayar tarayıcısında (Expo Web) denemek için
 // /api/cita'ya yerel Expo adresinden CORS izni. Kimlik Bearer ile, çerez yok;

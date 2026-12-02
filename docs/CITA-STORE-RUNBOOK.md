@@ -54,7 +54,7 @@ Fiyatları mağaza belirler ve onaydan önce mağaza ekranı gösterir. Koddaki
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | mevcut |
 | `SUPABASE_SERVICE_ROLE_KEY` | **yalnızca sunucu**; foto yükleme, AI cevabı yazma, abonelik olayları |
-| `CITA_AI_PROVIDER` | `anthropic` (gerçek, `claude-opus-5-5`) / boş → test sağlayıcısı (TEST etiketli) |
+| `CITA_AI_PROVIDER` | `anthropic` (karma model: sohbet `claude-haiku-5-5`, soru çözümü `claude-sonnet-5-5`) / `gemini` (geliştirme) / boş → test sağlayıcısı |
 | `ANTHROPIC_API_KEY` | yalnızca sunucu |
 | `CITA_BILLING_PROVIDER` | `test` (varsayılan) / `store` |
 

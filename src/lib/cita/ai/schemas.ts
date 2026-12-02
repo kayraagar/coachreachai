@@ -16,7 +16,7 @@ export const ChatPlanOp = z.object({
 });
 
 export const ChatReply = z.object({
-  reply: z.string().describe("Öğrenciye kısa, Türkçe, tatlı sert cevap (en fazla 4 cümle)."),
+  reply: z.string().describe("Türkçe cevap. Koçluk/motivasyon/plan konularında en fazla 4 cümle; ders sorusu ya da konu anlatımında gerektiği kadar adım (numaralı, kısa satırlar)."),
   intent: z.enum(["advice", "plan_change", "resources", "motivation", "question", "other"]),
   planChange: z
     .object({ summary: z.string(), ops: z.array(ChatPlanOp) })
@@ -48,7 +48,7 @@ export const PhotoSolution = z.object({
   finalAnswer: z.string(),
   keyIdea: z.string().describe("Sorunun ölçtüğü beceri / ana fikir."),
   likelyErrorTypes: z.array(z.enum(ERROR_TYPE_KEYS)).describe("Bu soruda öğrencilerin tipik hata türleri, olasılık sırasıyla."),
-  clarifyingQuestion: z.string().describe("Öğrencinin hata türünü doğrulamak için kısa soru, örn. «Denklemi kurarken mi, işlemi yaparken mi takıldın?»"),
+  clarifyingQuestion: z.string().describe("Öğrencinin hata türünü doğrulamak için kısa soru, örn. 'Denklemi kurarken mi, işlemi yaparken mi takıldın?'"),
 });
 export type PhotoSolution = z.infer<typeof PhotoSolution>;
 

@@ -8,6 +8,7 @@
 import { Linking, Platform } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { api } from "./api";
+import { storePrice, storePurchase, storeRestore, type StoreOutcome } from "./store";
 
 export type ProductId = "cita_plus_monthly" | "cita_birebir_monthly";
 export type Intent = {
@@ -34,15 +35,51 @@ export const createIntent = (product: ProductId, opts: { trial?: boolean; studen
 
 export class StoreNotConfigured extends Error {}
 
+export type PurchaseResult =
+  | { kind: "test"; ok: boolean; code?: string }
+  | StoreOutcome;
+
+const STORE_OFF = "Mağaza satın alması bu cihazda kullanılamıyor. App Store'dan indirilen uygulamada tekrar dene.";
+
 /** Onaydan sonra satın alma. Test sağlayıcısında olay idempotent bir eventId ile işlenir. */
-export async function confirmPurchase(intent: Intent, trial: boolean) {
-  if (intent.provider !== "test") {
-    throw new StoreNotConfigured("Mağaza satın alması bu sürümde etkin değil (store hesapları bekleniyor).");
+export async function confirmPurchase(intent: Intent, trial: boolean): Promise<PurchaseResult> {
+  if (intent.provider === "test") {
+    const eventId = `evt-${randomUUID()}`;
+    const r = await api<{ result: { ok: boolean; code?: string } }>("/api/cita/billing/test", {
+      body: { intentId: intent.intentId, action: trial ? "start_trial" : "purchase", eventId },
+    });
+    return { kind: "test", ok: r.result.ok, code: r.result.code };
   }
-  const eventId = `evt-${randomUUID()}`;
-  return api<{ result: { ok: boolean; code?: string } }>("/api/cita/billing/test", {
-    body: { intentId: intent.intentId, action: trial ? "start_trial" : "purchase", eventId },
-  });
+  if (Platform.OS !== "ios") throw new StoreNotConfigured(STORE_OFF);
+  try {
+    return await storePurchase(intent.product, intent.intentId);
+  } catch (e) {
+    if (e instanceof Error && e.message === "store_unavailable") throw new StoreNotConfigured(STORE_OFF);
+    throw e;
+  }
+}
+
+/** App Store'daki yerel fiyat (yalnızca gerçek mağazada). */
+export const storeDisplayPrice = (product: ProductId) => (Platform.OS === "ios" ? storePrice(product) : Promise.resolve(null));
+
+/**
+ * Satın alımları geri yükle (iOS). Mağaza yoksa (web, Android, Expo Go) abonelik
+ * yönetim sayfasını açar. Dönüş: kullanıcıya gösterilecek mesaj.
+ */
+export async function restorePurchases(): Promise<string> {
+  if (Platform.OS !== "ios") {
+    await openManageSubscriptions();
+    return "Abonelik yönetim sayfası açıldı.";
+  }
+  try {
+    const r = await storeRestore();
+    if (r.restored > 0) return "Aboneliğin geri yüklendi.";
+    if (r.failed > 0) return "Satın alma bulundu ama bu hesaba bağlanamadı. Satın almayı yaptığın Çita hesabıyla giriş yap ya da destek ekibine yaz.";
+    return "Bu Apple hesabında aktif bir Çita aboneliği bulunamadı.";
+  } catch (e) {
+    if (e instanceof Error && e.message === "store_unavailable") return STORE_OFF;
+    throw e;
+  }
 }
 
 export function openManageSubscriptions(intent?: Pick<Intent, "manageUrl"> | null) {

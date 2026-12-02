@@ -4,29 +4,63 @@
  * Her mesaj/fotoğraf sabit bir anahtarla gider; ağ hatasında aynı anahtarla
  * tekrar denenir → çift mesaj ya da çift hak düşümü olmaz.
  */
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { randomUUID } from "expo-crypto";
 import { istanbulDate } from "@cita/core";
-import { Mascot } from "@/components/Mascot";
+import { LiveMascot } from "@/components/LiveMascot";
+import { CitaBubble, Composer, ThinkingBubble, UserBubble } from "@/components/Chat";
+import { Appear } from "@/components/motion";
 import { ProposalCard } from "@/components/ProposalCard";
+import { AiConsentCard, useAiConsent } from "@/components/AiConsent";
+import { ReportAnswer } from "@/components/ReportAnswer";
 import { PhotoCard, type PhotoRequestView } from "@/components/PhotoCard";
-import { Card, Chip, Row, TestBadge } from "@/components/ui";
-import { api, apiUpload, ApiError } from "@/lib/api";
+import { Card, CheckBox, Chip, ProgressBar, Row, Stagger, TestBadge, TypingDots } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { notify, usePhotoAsk } from "@/lib/photoAsk";
 import { useAuth } from "@/lib/auth";
 import { thisWeek, useWeek } from "@/lib/data";
-import { colors, radius, space, type } from "@/lib/theme";
+import { colors, fonts, space, type } from "@/lib/theme";
 
 type ResourceItem = { title: string; url: string | null; type?: string; level?: string; sourceName?: string; lastChecked?: string };
 type MsgCard =
   | { type: "proposal"; proposalId: string }
   | { type: "resources"; source: "catalog" | "web"; provider: string; items: ResourceItem[] };
 type Msg = { id: string; role: "user" | "assistant"; content: string; card: MsgCard | null; provider: string | null; pending?: boolean; failed?: boolean };
-type Quota = { day: string; limit: number; used: number; tier: string };
 type Item = { kind: "msg"; msg: Msg } | { kind: "photo"; request: PhotoRequestView };
+/** Ücretsizde toplam hak; ücretli paketlerde günlük (İstanbul gece yarısı yenilenir). limit null = sınırsız. */
+type ChatQuota = { limit: number | null; used: number; period: "total" | "day"; tier: string };
+
+/** Kalan Çita mesaj hakkı. Ücretsizde hep görünür; ücretli pakette son 5 mesajda belirir. */
+function ChatQuotaBar({ quota }: { quota: ChatQuota | null }) {
+  if (!quota || quota.limit === null) return null;
+  const left = Math.max(0, quota.limit - quota.used);
+  const daily = quota.period === "day";
+  if (daily && left > 5) return null;
+  const out = left === 0;
+  const text = daily
+    ? out ? "Bugünkü mesaj hakların bitti, gece yarısı yenilenir" : `Bugün ${left}/${quota.limit} mesaj hakkın kaldı`
+    : out ? "Ücretsiz mesaj hakların bitti" : `Çita ile ${left}/${quota.limit} ücretsiz mesaj hakkın kaldı`;
+  return (
+    <Pressable
+      onPress={daily ? undefined : () => router.push("/uyelik")}
+      disabled={daily}
+      accessibilityRole={daily ? "text" : "button"}
+      style={{ marginHorizontal: space(4), marginBottom: space(2), paddingVertical: space(2), paddingHorizontal: space(3), borderRadius: 14, borderWidth: 1, borderColor: out ? "rgba(255,122,26,0.55)" : "rgba(140,170,230,0.18)", backgroundColor: out ? "rgba(255,122,26,0.12)" : "rgba(255,255,255,0.04)", flexDirection: "row", alignItems: "center", gap: space(2) }}
+    >
+      {!daily ? (
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          {Array.from({ length: quota.limit }, (_, i) => (
+            <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i < left ? colors.orangeSoft : "rgba(255,255,255,0.15)" }} />
+          ))}
+        </View>
+      ) : null}
+      <Text style={{ flex: 1, color: out ? colors.orangeSoft : colors.muted, fontSize: 12.5, fontFamily: fonts.semibold }}>{text}</Text>
+      {!daily ? <Text style={{ color: colors.orangeSoft, fontSize: 12.5, fontFamily: fonts.bold }}>Çita+ →</Text> : null}
+    </Pressable>
+  );
+}
 
 const SUGGESTIONS = ["Bugün 30 dakikam var", "Neye çalışayım?", "Matematik için kaynak öner", "Cumartesi çalışamam"];
 
@@ -42,10 +76,11 @@ function ResourcesCard({ card }: { card: Extract<MsgCard, { type: "resources" }>
       {card.provider === "test" ? <TestBadge /> : null}
       <Text style={type.label}>{card.source === "catalog" ? "Ekibin onayladığı kaynaklar" : "Web araması sonuçları (katalogda uygun kaynak yok)"}</Text>
       {card.items.map((r, i) => (
-        <Pressable key={i} onPress={() => r.url && Linking.openURL(r.url)} style={{ paddingVertical: space(1.5) }}>
-          <Text style={[type.body, { color: r.url ? colors.orangeSoft : colors.text }]}>{r.title}</Text>
+        // Katalog önerilerinde öneri kaynağı gösterilmez; yalnızca web araması sonuçları tıklanır.
+        <Pressable key={i} onPress={() => card.source === "web" && r.url && Linking.openURL(r.url)} disabled={card.source !== "web"} style={{ paddingVertical: space(1.5) }}>
+          <Text style={[type.body, { color: card.source === "web" && r.url ? colors.orangeSoft : colors.text }]}>{r.title}</Text>
           <Text style={type.small}>
-            {[r.type, r.level, r.sourceName, r.lastChecked ? `son kontrol ${r.lastChecked}` : null, card.source === "web" ? `web: ${hostOf(r.url)}` : null]
+            {[r.type, r.level, card.source === "web" ? `web: ${hostOf(r.url)}` : null]
               .filter(Boolean)
               .join(" · ")}
           </Text>
@@ -61,27 +96,21 @@ export default function Koc() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [quota, setQuota] = useState<Quota | null>(null);
-  const pendingPhotoKey = useRef<string | null>(null);
+  const [chatQuota, setChatQuota] = useState<ChatQuota | null>(null);
+  const consent = useAiConsent();
+  const chatOut = !!chatQuota && chatQuota.limit !== null && chatQuota.used >= chatQuota.limit;
+  const { quota, remaining, sending: photoSending, ask, loadQuota } = usePhotoAsk();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const week = useWeek(thisWeek());
   const today = istanbulDate();
   const todays = week.items.filter((i) => i.plan_date === today);
 
-  const loadQuota = useCallback(async () => {
-    try {
-      const r = await api<{ quota: Quota }>("/api/cita/photo");
-      setQuota(r.quota);
-    } catch {
-      /* gösterim amaçlı */
-    }
-  }, []);
-
   useEffect(() => {
     (async () => {
       try {
-        const r = await api<{ messages: Msg[] }>("/api/cita/chat");
+        const r = await api<{ messages: Msg[]; quota?: ChatQuota }>("/api/cita/chat");
         setItems(r.messages.map((m) => ({ kind: "msg", msg: m })));
+        if (r.quota) setChatQuota(r.quota);
       } catch {
         /* boş sohbet */
       } finally {
@@ -96,6 +125,11 @@ export default function Koc() {
   const send = async (raw: string, clientId = randomUUID()) => {
     const t = raw.trim();
     if (!t) return;
+    if (chatOut) {
+      if (chatQuota?.period === "total") router.push("/uyelik");
+      else notify("Bugünkü mesaj hakların bitti; İstanbul saatiyle gece yarısı yenilenir.");
+      return;
+    }
     setText("");
     setSending(true);
     setItems((prev) => [
@@ -104,7 +138,8 @@ export default function Koc() {
     ]);
     toEnd();
     try {
-      const r = await api<{ userMessageId: string; reply: Msg }>("/api/cita/chat", { body: { clientId, text: t } });
+      const r = await api<{ userMessageId: string; reply: Msg; quota?: ChatQuota }>("/api/cita/chat", { body: { clientId, text: t } });
+      if (r.quota) setChatQuota(r.quota);
       setItems((prev) => [
         ...prev.map((p) => (p.kind === "msg" && p.msg.id === clientId ? { kind: "msg" as const, msg: { ...p.msg, pending: false } } : p)),
         { kind: "msg", msg: r.reply },
@@ -112,7 +147,20 @@ export default function Koc() {
       void week.reload();
     } catch (e) {
       setItems((prev) => prev.map((p) => (p.kind === "msg" && p.msg.id === clientId ? { kind: "msg" as const, msg: { ...p.msg, pending: false, failed: true } } : p)));
-      if (e instanceof ApiError && e.status !== 0) Alert.alert("Çita", e.message);
+      if (e instanceof ApiError && e.code === "ai_consent_required") {
+        consent.setAllowed(false);
+        setItems((prev) => prev.filter((p) => !(p.kind === "msg" && p.msg.id === clientId)));
+        setText(t);
+        return;
+      }
+      if (e instanceof ApiError && e.code === "chat_limit") {
+        // Ücretli pakette yönlendirme yok; hak gece yarısı yenilenir.
+        setChatQuota((q) => (q && q.limit !== null ? { ...q, used: q.limit } : q));
+        // Hak yokken gönderilen mesaj sohbetten kaldırılır; metin kutuya geri döner.
+        setItems((prev) => prev.filter((p) => !(p.kind === "msg" && p.msg.id === clientId)));
+        setText(t);
+      }
+      if (e instanceof ApiError && e.status !== 0) notify(e.message);
     } finally {
       setSending(false);
       toEnd();
@@ -120,122 +168,109 @@ export default function Koc() {
   };
 
   const photo = async (camera: boolean) => {
-    if (quota && quota.used >= quota.limit) {
-      Alert.alert("Çita", "Bugünkü soru fotoğrafı hakkın doldu. Haklar gece yarısı (İstanbul) yenilenir.");
-      return;
-    }
-    const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return Alert.alert("Çita", "İzin vermeden fotoğraf gönderemezsin. Ayarlardan açabilirsin.");
-    const res = camera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
-    if (res.canceled || !res.assets[0]) return;
-    const small = await manipulateAsync(res.assets[0].uri, [{ resize: { width: 1600 } }], { compress: 0.75, format: SaveFormat.JPEG });
-    const key = pendingPhotoKey.current ?? randomUUID();
-    pendingPhotoKey.current = key;
-    setSending(true);
-    try {
-      const form = new FormData();
-      form.append("image", { uri: small.uri, name: "soru.jpg", type: "image/jpeg" } as unknown as Blob);
-      const r = await apiUpload<{ request: PhotoRequestView; quota: Quota }>("/api/cita/photo", form, key);
-      pendingPhotoKey.current = null;
-      setQuota(r.quota);
-      setItems((prev) => [...prev, { kind: "photo", request: r.request }]);
+    const request = await ask(camera);
+    if (request) {
+      setItems((prev) => [...prev, { kind: "photo", request }]);
       toEnd();
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "limit") void loadQuota();
-      // 4xx (işleniyor hariç) kalıcıdır → yeni fotoğraf yeni anahtar alır. Ağ/5xx: aynı anahtarla tekrar denenir.
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.code !== "processing") pendingPhotoKey.current = null;
-      Alert.alert("Çita", e instanceof ApiError ? e.message : "Fotoğraf gönderilemedi. Tekrar denersen hakkın iki kez düşmez.");
-    } finally {
-      setSending(false);
     }
   };
 
-  const remaining = quota ? Math.max(0, quota.limit - quota.used) : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: space(4), paddingBottom: space(6) }}>
-        <Row style={{ marginBottom: space(3) }}>
-          <Mascot size={44} mood={todays.length && todays.every((t) => t.completed) ? "happy" : "normal"} />
-          <View style={{ flex: 1 }}>
-            <Text style={type.h2}>Selam{profile?.full_name ? ` ${profile.full_name.split(" ")[0]}` : ""}!</Text>
-            <Text style={type.small}>
-              Bugün {todays.filter((t) => !t.completed).length} görev kaldı · {remaining === null || !quota ? "…" : `${remaining}/${quota.limit}`} foto hakkı
-            </Text>
-          </View>
-        </Row>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "transparent" }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={{ padding: space(4), paddingBottom: space(6) }}
+        // Öneri/kaynak kartları sonradan yüklenip büyür; sohbet sonu görünür kalsın.
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+      >
+        <Appear>
+          <Card style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+            <LiveMascot size={64} pose={todays.length && todays.every((t) => t.completed) ? "kutluyor" : "hazir"} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.h2}>Selam{profile?.full_name ? ` ${profile.full_name.split(" ")[0]}` : ""}! 👋</Text>
+              <Text style={[type.small, { marginTop: 2 }]}>
+                Bugün {todays.filter((t) => !t.completed).length} görev kaldı · {remaining === null || !quota ? "…" : `${remaining}/${quota.limit}`} {quota?.period === "total" ? "soru hakkı" : "foto hakkı"}
+              </Text>
+              {todays.length ? (
+                <View style={{ marginTop: space(2) }}>
+                  <ProgressBar value={todays.filter((t) => t.completed).length / todays.length} color="success" height={8} />
+                </View>
+              ) : null}
+            </View>
+          </Card>
+        </Appear>
 
         {todays.length ? (
-          <Card>
-            <Text style={type.label}>Bugünün görevleri</Text>
-            {todays.map((t) => (
-              <Text key={t.id} style={[type.body, t.completed && { color: colors.muted, textDecorationLine: "line-through" }]}>
-                {t.completed ? "✓" : "•"} {t.title}
-                {t.planned_minutes ? ` · ${t.planned_minutes} dk` : ""}
-              </Text>
-            ))}
-            <Pressable onPress={() => router.push("/program")}>
-              <Text style={{ color: colors.orangeSoft, fontWeight: "700", marginTop: space(1) }}>Programa git ›</Text>
-            </Pressable>
-          </Card>
+          <Appear delay={80}>
+            <Card>
+              <Text style={[type.label, { marginBottom: space(2) }]}>Bugünün görevleri</Text>
+              {todays.map((t) => (
+                <Row key={t.id} style={{ paddingVertical: space(1.25), flexWrap: "nowrap" }}>
+                  <CheckBox checked={t.completed} size={22} />
+                  <Text style={[type.body, { flex: 1 }, t.completed && { color: colors.muted, textDecorationLine: "line-through" }]}>{t.title}</Text>
+                  {t.planned_minutes ? <Text style={{ color: colors.orangeSoft, fontFamily: fonts.semibold, fontSize: 13 }}>{t.planned_minutes} dk</Text> : null}
+                </Row>
+              ))}
+              <Pressable onPress={() => router.push("/program")} hitSlop={8}>
+                <Text style={{ color: colors.orangeSoft, fontFamily: fonts.semibold, marginTop: space(2) }}>Programa git →</Text>
+              </Pressable>
+            </Card>
+          </Appear>
         ) : null}
 
-        {loading ? <ActivityIndicator color={colors.orange} /> : null}
+        {loading ? <TypingDots style={{ alignSelf: "center", marginVertical: space(4) }} /> : null}
         {items.map((it, i) =>
           it.kind === "photo" ? (
             <PhotoCard key={`p${i}`} request={it.request} tier={tier} onUpsell={() => router.push("/plus")} />
           ) : it.msg.role === "user" ? (
-            <Pressable
+            <UserBubble
               key={it.msg.id}
-              onPress={() => it.msg.failed && send(it.msg.content, it.msg.id)}
-              style={{ alignSelf: "flex-end", backgroundColor: colors.orange, borderRadius: radius.lg, padding: space(3), marginBottom: space(2), maxWidth: "85%", opacity: it.msg.pending ? 0.6 : 1 }}
-            >
-              <Text style={{ color: colors.orangeInk, fontSize: 15 }}>{it.msg.content}</Text>
-              {it.msg.failed ? <Text style={{ color: colors.orangeInk, fontSize: 12, fontWeight: "700" }}>Gönderilemedi · tekrar denemek için dokun</Text> : null}
-            </Pressable>
+              text={it.msg.content}
+              pending={it.msg.pending}
+              failed={it.msg.failed}
+              onPress={it.msg.failed ? () => send(it.msg.content, it.msg.id) : undefined}
+            />
           ) : (
-            <View key={it.msg.id} style={{ marginBottom: space(2) }}>
-              <Row style={{ alignItems: "flex-end" }}>
-                <Mascot size={28} />
-                <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: space(3), maxWidth: "85%" }}>
-                  {it.msg.provider === "test" ? <TestBadge /> : null}
-                  <Text style={type.body}>{it.msg.content}</Text>
-                </View>
-              </Row>
+            <View key={it.msg.id}>
+              <CitaBubble>
+                {it.msg.provider === "test" ? <TestBadge /> : null}
+                <Text style={type.body}>{it.msg.content}</Text>
+                {it.msg.provider && it.msg.provider !== "test" ? <ReportAnswer chatMessageId={it.msg.id} /> : null}
+              </CitaBubble>
               {it.msg.card?.type === "proposal" ? <ProposalCard proposalId={it.msg.card.proposalId} onChanged={week.reload} /> : null}
               {it.msg.card?.type === "resources" ? <ResourcesCard card={it.msg.card} /> : null}
             </View>
           )
         )}
-        {!items.length && !loading ? (
-          <Row>
-            {SUGGESTIONS.map((s) => (
-              <Chip key={s} label={s} onPress={() => send(s)} />
-            ))}
-          </Row>
+        {sending ? <ThinkingBubble /> : null}
+        {consent.allowed === false ? <AiConsentCard onGrant={consent.grant} /> : null}
+        {!items.length && !loading && consent.allowed !== false ? (
+          <View>
+            <CitaBubble>
+              <Text style={type.body}>Ne yapmak istersin? Aşağıdan birini seç ya da kendin yaz.</Text>
+            </CitaBubble>
+            <Row style={{ marginLeft: space(10) }}>
+              <Stagger start={150} step={70}>
+                {SUGGESTIONS.map((s) => (
+                  <Chip key={s} label={s} onPress={() => send(s)} />
+                ))}
+              </Stagger>
+            </Row>
+          </View>
         ) : null}
       </ScrollView>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space(2), padding: space(3), borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.bgDeep }}>
-        <Pressable accessibilityLabel="Fotoğraf çek" onPress={() => photo(true)} onLongPress={() => photo(false)} disabled={sending} style={{ padding: space(2) }}>
-          <Text style={{ fontSize: 22 }}>📷</Text>
-        </Pressable>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          placeholder="Çita'ya yaz… (galeri için 📷'a uzun bas)"
-          placeholderTextColor={colors.muted}
-          style={{ flex: 1, color: colors.text, backgroundColor: colors.card, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2.5) }}
-          onSubmitEditing={() => send(text)}
-          returnKeyType="send"
-          maxLength={2000}
-        />
-        <Pressable accessibilityRole="button" onPress={() => send(text)} disabled={sending || !text.trim()} style={{ backgroundColor: colors.orange, borderRadius: radius.pill, padding: space(3), opacity: sending || !text.trim() ? 0.5 : 1 }}>
-          <Text style={{ color: colors.orangeInk, fontWeight: "800" }}>↑</Text>
-        </Pressable>
-      </View>
+      <ChatQuotaBar quota={chatQuota} />
+      {consent.allowed === false ? null : <Composer
+        value={text}
+        onChangeText={setText}
+        onSend={() => send(text)}
+        onCamera={() => photo(true)}
+        onCameraLong={() => photo(false)}
+        busy={sending || photoSending}
+        placeholder={chatOut ? (chatQuota?.period === "total" ? "Mesaj hakların bitti, Çita+ ile devam et" : "Yarın yeniden yazabilirsin") : "Çita'ya yaz…"}
+      />}
     </KeyboardAvoidingView>
   );
 }

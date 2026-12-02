@@ -58,7 +58,7 @@ export default function Veli() {
   return (
     <Screen>
       <Row>
-        <Mascot size={48} />
+        <Mascot size={56} pose="gururlu" />
         <H1>Veli paneli</H1>
       </Row>
       <Card>

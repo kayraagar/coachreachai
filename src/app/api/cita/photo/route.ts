@@ -7,7 +7,7 @@
  */
 import { aiProvider } from "@/lib/cita/ai";
 import { loadStudentContext } from "@/lib/cita/context";
-import { errorResponse, HttpError, idempotencyKey, json, requireStudent, serviceClient } from "@/lib/cita/server";
+import { errorResponse, HttpError, idempotencyKey, json, requireAiConsent, requireStudent, serviceClient } from "@/lib/cita/server";
 
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -23,6 +23,7 @@ function publicView(r: Row) {
     questionText: r.question_text ?? null,
     hint: r.hint ?? null,
     hasSolution: !!r.solution,
+    refunded: !!r.refunded,
     provider: r.provider ?? null,
   };
 }
@@ -30,6 +31,7 @@ function publicView(r: Row) {
 export async function POST(req: Request) {
   try {
     const { db, user } = await requireStudent(req);
+    await requireAiConsent(db, user.id);
     const key = idempotencyKey(req);
 
     const form = await req.formData().catch(() => null);
@@ -44,7 +46,8 @@ export async function POST(req: Request) {
     const quota = await db.rpc("cita_photo_quota");
 
     if (reserve.outcome === "limit") {
-      return json({ error: "Bugünkü soru fotoğrafı hakkın doldu. Haklar İstanbul saatiyle gece yarısı yenilenir.", code: "limit", quota: quota.data }, 429);
+      const total = (quota.data as { period?: string } | null)?.period === "total";
+      return json({ error: total ? "Ücretsiz 3 soru hakkını kullandın. Çita+ ile her gün 10 soru sorabilirsin." : "Bugünkü soru fotoğrafı hakkın doldu. Haklar İstanbul saatiyle gece yarısı yenilenir.", code: "limit", quota: quota.data }, 429);
     }
     const existing = reserve.request as Row;
     if (reserve.outcome === "existing") {

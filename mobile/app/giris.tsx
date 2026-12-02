@@ -44,7 +44,7 @@ export default function Giris() {
 
   return (
     <Screen>
-      <Mascot size={64} />
+      <Mascot size={110} pose="selam" />
       <H1>Tekrar hoş geldin</H1>
       <P muted>Mevcut CoachReachAI hesabınla da giriş yapabilirsin.</P>
       <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />

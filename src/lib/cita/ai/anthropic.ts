@@ -1,7 +1,12 @@
 /**
  * Claude sağlayıcısı (CITA_AI_PROVIDER=anthropic, ANTHROPIC_API_KEY sunucuda).
- * - Model: claude-opus-5-5, yapılandırılmış çıktı (beta.messages.parse + Zod)
- * - Sunucu tarafı ret yedeği: fallbacks "default" (server-side-fallback-2026-07-01)
+ * Karma model (maliyet kararı):
+ * - Çita sohbeti: claude-haiku-5-5 (ucuz, hızlı)
+ * - Fotoğraf ipucu/tam çözüm, tekrar soruları, bağımsız çözüm, web araması: claude-sonnet-5-5
+ * - Ortam değişkeniyle değiştirilebilir: CITA_MODEL_CHAT, CITA_MODEL_SOLVE
+ * - Yapılandırılmış çıktı (beta.messages.parse + Zod)
+ * - Sunucu tarafı ret yedeği (fallbacks "default") yalnızca Sonnet'te; Haiku 5.5'te
+ *   sunucu yedeği yoktur, parametre gönderilmez.
  * - Ret (refusal) ya da şema dışı çıktıda güvenli hata fırlatılır; çağıran
  *   kullanıcıya uydurma içerik göstermez.
  */
@@ -9,47 +14,47 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import { ChatReply, IndependentAnswers, PhotoHint, PhotoSolution, ReviewItems } from "./schemas";
+import { AiUnavailableError, chatSystem, hintSystem, similarSystem, solutionSystem } from "./prompts";
 import type { AiProvider, Image, StudentContext, WebResult } from "./types";
 
-const MODEL = "claude-opus-5-5";
-const BETAS = ["server-side-fallback-2026-07-01"];
+export { AiUnavailableError };
 
-export class AiUnavailableError extends Error {}
-
-const PERSONA = `Sen Çita'sın: YKS ve LGS öğrencileri için sportif, sıcak ama doğrudan bir çalışma koçu maskotu.
-Türkçe yaz. Kısa, tatlı sert ve hedef odaklı ol; örnek ton: «Bugün 30 dakikan var. 20 dakika problemler, 10 dakika yanlış analizi. Programa ekleyeyim mi?»
-Kurallar:
-- Önerilerini yalnızca verilen öğrenci verisine (sınav, seviye, süre, mevcut program, gerçek kayıtlar) dayandır. Veri yoksa uydurma; gerekirse tek kısa soru sor.
-- Ders toplamından konu hatası çıkarma. Konu önerisi için öğrenciye kısa doğrulama sorusu sor.
-- Programı ASLA kendin değiştirdiğini söyleme. Değişiklik gerekiyorsa planChange alanında öner; öğrenci onaylamadan hiçbir şey değişmez.
-- Popülerlik/güncellik iddiası ya da kaynak adı uydurma; kaynak gerekiyorsa resourceQuery doldur.
-- Tıbbi/psikolojik kriz belirtisi görürsen nazikçe bir yetişkine ya da uzmana yönlendir.`;
-
-function contextBlock(ctx: StudentContext): string {
-  return JSON.stringify({
-    ad: ctx.name,
-    sinav: ctx.track,
-    alan: ctx.field,
-    odak: ctx.focus,
-    hedef: ctx.goal,
-    seviye: ctx.level,
-    zorlanilan_dersler: ctx.weakSubjects,
-    gunluk_musaitlik_pzt_paz_dk: ctx.availability,
-    bugun: `${ctx.today} (${ctx.todayName})`,
-    bu_haftanin_programi: ctx.week,
-    son_7_gun_calisma_dk: ctx.minutesLast7,
-    haftalik_hedef_dk: ctx.weeklyTarget,
-    denemeler: ctx.exams,
-  });
-}
+const CHAT_MODEL = process.env.CITA_MODEL_CHAT || "claude-haiku-5-5";
+const SOLVE_MODEL = process.env.CITA_MODEL_SOLVE || "claude-sonnet-5-5";
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+/** Sunucu tarafı ret yedeğini destekleyen modeller (Haiku 5.5 desteklemez). */
+const supportsFallback = (model: string) => !model.startsWith("claude-haiku");
 
 export class AnthropicProvider implements AiProvider {
   readonly name = "anthropic" as const;
-  private client: Anthropic;
+  private readonly apiKey: string | undefined;
+  private _client: Anthropic | null = null;
 
   constructor(apiKey = process.env.ANTHROPIC_API_KEY) {
-    if (!apiKey) throw new AiUnavailableError("ANTHROPIC_API_KEY tanımlı değil");
-    this.client = new Anthropic({ apiKey, maxRetries: 2, timeout: 90_000 });
+    this.apiKey = apiKey;
+  }
+
+  /**
+   * Kimlik: ANTHROPIC_API_KEY varsa o (canlı sunucu); yoksa SDK geliştirici makinesindeki
+   * 'ant auth login' oturumunu kullanır (anahtar gerekmez). İkisi de yoksa istek
+   * AuthenticationError verir; parse() bunu güvenli hataya çevirir, hak iade edilir.
+   */
+  private get client(): Anthropic {
+    return (this._client ??= new Anthropic({ ...(this.apiKey ? { apiKey: this.apiKey } : {}), maxRetries: 2, timeout: 90_000 }));
+  }
+
+  /** Kimlik/erişim hatalarını güvenli hataya çevirir (kullanıcıya 'Çita şu an cevap veremiyor'). */
+  private async call<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+        console.error("[cita-ai] kimlik doğrulanamadı: ANTHROPIC_API_KEY ya da 'ant auth login' gerekli");
+        throw new AiUnavailableError("Yapay zekâ kimliği yok");
+      }
+      if (e instanceof Error && /credential|api key|apiKey/i.test(e.message)) throw new AiUnavailableError("Yapay zekâ kimliği yok");
+      throw e;
+    }
   }
 
   private async parse<S extends z.ZodType>(
@@ -57,17 +62,19 @@ export class AnthropicProvider implements AiProvider {
     system: string,
     content: Anthropic.Beta.Messages.BetaContentBlockParam[] | string,
     history: { role: "user" | "assistant"; content: string }[] = [],
-    effort: "low" | "medium" | "high" = "medium"
+    effort: "low" | "medium" | "high" = "medium",
+    model: string = SOLVE_MODEL
   ): Promise<z.infer<S>> {
-    const response = await this.client.beta.messages.parse({
-      model: MODEL,
+    const response = await this.call(() => this.client.beta.messages.parse({
+      model,
       max_tokens: 16000,
-      betas: BETAS,
-      fallbacks: "default",
+      ...(supportsFallback(model) ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
       system,
       output_config: { effort, format: betaZodOutputFormat(schema) },
       messages: [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content }],
-    });
+    }));
+    // Maliyet takibi için kullanım (kişisel veri yok).
+    console.info("[cita-ai]", JSON.stringify({ model: response.model, in: response.usage.input_tokens, out: response.usage.output_tokens, cacheRead: response.usage.cache_read_input_tokens ?? 0 }));
     if (response.stop_reason === "refusal") throw new AiUnavailableError("Model bu isteği yanıtlamadı.");
     if (response.stop_reason === "max_tokens") throw new AiUnavailableError("Yanıt yarıda kesildi.");
     if (!response.parsed_output) throw new AiUnavailableError("Yapılandırılmış çıktı alınamadı.");
@@ -77,10 +84,11 @@ export class AnthropicProvider implements AiProvider {
   async chat(ctx: StudentContext, message: string) {
     return this.parse(
       ChatReply,
-      `${PERSONA}\n\nÖğrenci verisi (JSON):\n${contextBlock(ctx)}\n\nplanChange.ops içinde update/remove için yalnızca bu_haftanin_programi listesindeki id'leri kullan; tarih bu hafta ya da gelecek 7 gün içinde olsun; dakika 5–240.`,
+      chatSystem(ctx),
       message,
       ctx.history.slice(-12),
-      "low"
+      "medium",
+      CHAT_MODEL
     );
   }
 
@@ -91,9 +99,7 @@ export class AnthropicProvider implements AiProvider {
   async photoHint(ctx: Pick<StudentContext, "track" | "focus">, image: Image) {
     return this.parse(
       PhotoHint,
-      `${PERSONA}\nÖğrenci ${ctx.track}${ctx.focus ? ` (${ctx.focus})` : ""} hazırlanıyor ve takıldığı sorunun fotoğrafını gönderdi.
-Soru net okunmuyorsa readable=false ver ve nedenini kısaca yaz; tahminle soru uydurma.
-Okunuyorsa soruyu metne dök ve CEVABI VERMEDEN tek, işe yarar bir ipucu yaz (ilk adımı açsın).`,
+      hintSystem(ctx),
       [this.imageBlock(image), { type: "text", text: "Bu soruda ipucu ver." }],
       [],
       "medium"
@@ -106,7 +112,7 @@ Okunuyorsa soruyu metne dök ve CEVABI VERMEDEN tek, işe yarar bir ipucu yaz (i
     content.push({ type: "text", text: `Soru metni:\n${questionText}\n\nAdım adım çöz ve sonucu kontrol et.` });
     return this.parse(
       PhotoSolution,
-      `${PERSONA}\n${ctx.track} sorusunu öğrencinin anlayacağı adımlarla çöz. Her adım kısa olsun. Son cevabı ayrıca yaz.`,
+      solutionSystem(ctx),
       content,
       [],
       "high"
@@ -116,8 +122,7 @@ Okunuyorsa soruyu metne dök ve CEVABI VERMEDEN tek, işe yarar bir ipucu yaz (i
   async similarItems(input: { track: string; subject: string; topic: string | null; questionText: string; skill: string; errorType: string | null }) {
     return this.parse(
       ReviewItems,
-      `${PERSONA}\nKişisel tekrar için, verilen soruyla AYNI beceriyi ölçen 2 yeni çoktan seçmeli soru üret (${input.track} düzeyinde).
-Sayıları/bağlamı değiştir ama beceriyi koru. Her sorunun tek doğru cevabı olsun; answer, choices içindeki metinle birebir aynı olsun. Çözüm adımlarını yaz ve cevabı kendin doğrula.`,
+      similarSystem(input.track),
       JSON.stringify(input),
       [],
       "high"
@@ -137,9 +142,9 @@ Sayıları/bağlamı değiştir ama beceriyi koru. Her sorunun tek doğru cevab�
 
   async webSearch(query: string): Promise<WebResult[]> {
     const response = await this.client.beta.messages.create({
-      model: MODEL,
+      model: SOLVE_MODEL,
       max_tokens: 16000,
-      betas: BETAS,
+      betas: [FALLBACK_BETA],
       fallbacks: "default",
       output_config: { effort: "low" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "TR" } }],

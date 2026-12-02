@@ -7,7 +7,7 @@
  */
 import { validateReviewItem, type ReviewItem } from "@cita/core";
 import { aiProvider } from "@/lib/cita/ai";
-import { errorResponse, HttpError, idempotencyKey, json, readJson, requireStudent, serviceClient } from "@/lib/cita/server";
+import { HttpError, errorResponse, idempotencyKey, json, readJson, requireAiConsent, requireStudent, serviceClient } from "@/lib/cita/server";
 
 function publicItems(items: ReviewItem[]) {
   return items.map((i) => ({ kind: i.kind, prompt: i.prompt, choices: i.choices, skill: i.skill }));
@@ -16,6 +16,7 @@ function publicItems(items: ReviewItem[]) {
 export async function POST(req: Request) {
   try {
     const { db, user, profile } = await requireStudent(req);
+    await requireAiConsent(db, user.id);
     const key = idempotencyKey(req);
     const { data: tier } = await db.rpc("cita_my_tier");
     if (tier !== "plus" && tier !== "bire_bir") throw new HttpError(402, "plus_required", "Kişisel tekrar Çita+ ile açılır.");

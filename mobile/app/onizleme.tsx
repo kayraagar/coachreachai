@@ -1,5 +1,5 @@
 /**
- * Hesapsız 7 günlük program önizlemesi. Öğrenci «Cumartesi çalışamam» gibi
+ * Hesapsız 7 günlük program önizlemesi. Öğrenci 'Cumartesi çalışamam' gibi
  * isteklerle taslağı düzeltebilir; sonra kaydedip başlar (hesap açarak ya da
  * mevcut hesabına girerek).
  */
@@ -48,10 +48,11 @@ export default function Onizleme() {
 
   return (
     <Screen>
-      <Row style={{ marginBottom: space(2) }}>
-        <Mascot size={48} mood="happy" />
+      <Row style={{ marginBottom: space(2), flexWrap: "nowrap" }}>
+        <Mascot size={84} pose="planliyor" />
         <View style={{ flex: 1 }}>
-          <H1>Haftan hazır</H1>
+          <H1>İlk haftan</H1>
+          <P muted>Görevlere bak; değiştirmek istediğin bir şey olursa en altta yaz.</P>
         </View>
       </Row>
       <Card accent>
@@ -62,20 +63,20 @@ export default function Onizleme() {
         </P>
       </Card>
 
+      <PlanWeekView startDate={plan.startDate} tasks={plan.tasks} />
+
       <Card>
         <Text style={type.h3}>Değiştirmek istediğin bir şey var mı?</Text>
-        <P muted>Örn. «Cumartesi çalışamam», «Pazar 2 saat», «Matematiği artır», «Deneme olmasın».</P>
+        <P muted>Örn. 'Cumartesi çalışamam', 'Pazar 2 saat', 'Matematiği artır', 'Deneme olmasın'.</P>
         <Field value={text} onChangeText={setText} placeholder="İsteğini yaz…" onSubmitEditing={edit} returnKeyType="send" />
         <Button small kind="secondary" title="Programı güncelle" disabled={!text.trim()} onPress={edit} />
         {reply ? (
           <Row style={{ marginTop: space(2) }}>
-            <Mascot size={26} />
+            <Mascot size={30} pose="fikir" />
             <Text style={[type.body, { flex: 1, color: colors.orangeSoft }]}>{reply}</Text>
           </Row>
         ) : null}
       </Card>
-
-      <PlanWeekView startDate={plan.startDate} tasks={plan.tasks} />
 
       <Button
         title="Programı Kaydet ve Başla"
@@ -87,7 +88,7 @@ export default function Onizleme() {
         }}
       />
       {!session && <Button kind="ghost" title="Hesabım var, giriş yap" onPress={() => router.push("/giris")} />}
-      <P muted>İlk programını kaydetmek ve başlamak ücretsiz. Koç kodu gerekmez.</P>
+      <P muted>İlk programını kaydetmek ve başlamak ücretsiz. Referans kodu gerekmez.</P>
     </Screen>
   );
 }

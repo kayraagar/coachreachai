@@ -1,4 +1,4 @@
--- Çita GELİŞTİRME projesi kurulumu: schema.sql + migrations 001–012 (sırayla). YALNIZCA boş dev projede çalıştır.
+-- Çita GELİŞTİRME projesi kurulumu: schema.sql + migrations 001–020 (sırayla). YALNIZCA boş dev projede çalıştır.
 
 -- ===================== schema.sql =====================
 -- ============================================================================
@@ -621,7 +621,7 @@ alter table public.study_plan_items replica identity full;
 alter table public.session_actions  replica identity full;
 alter table public.study_sessions   replica identity full;
 
--- ===================== migrations/001_weekly_sessions_and_realtime.sql =====================
+-- ===================== 001_weekly_sessions_and_realtime.sql =====================
 -- ============================================================================
 -- MIGRATION 001 — Haftalık Görüşme Ajandası, rutinler, canlı oturum, realtime
 -- ============================================================================
@@ -881,7 +881,7 @@ alter table public.study_plan_items replica identity full;
 alter table public.session_actions  replica identity full;
 alter table public.study_sessions   replica identity full;
 
--- ===================== migrations/002_coach_invite_codes.sql =====================
+-- ===================== 002_coach_invite_codes.sql =====================
 -- ============================================================================
 -- MIGRATION 002 — Koç davet kodu ve güvenilir koç–öğrenci eşleşmesi
 -- ============================================================================
@@ -1076,7 +1076,7 @@ create trigger profiles_protect
   before update on public.profiles
   for each row execute function public.protect_profile_fields();
 
--- ===================== migrations/003_lgs_track.sql =====================
+-- ===================== 003_lgs_track.sql =====================
 -- ============================================================================
 -- MIGRATION 003 — LGS desteği (çift sınav kolu: YKS / LGS)
 -- ============================================================================
@@ -1318,7 +1318,7 @@ where not exists (
   select 1 from public.topics tp where tp.subject_id = s.id and tp.name = t.name
 );
 
--- ===================== migrations/004_coach_can_set_track.sql =====================
+-- ===================== 004_coach_can_set_track.sql =====================
 -- ============================================================================
 -- MIGRATION 004 — Koç, öğrencinin sınav kolunu (track) değiştirebilsin
 -- ============================================================================
@@ -1399,7 +1399,7 @@ create trigger profiles_protect
   before update on public.profiles
   for each row execute function public.protect_profile_fields();
 
--- ===================== migrations/005_weekly_agenda.sql =====================
+-- ===================== 005_weekly_agenda.sql =====================
 -- ============================================================================
 -- MIGRATION 005 — Haftalık ajanda (gün sütunlu program tablosu)
 -- ============================================================================
@@ -1438,7 +1438,7 @@ create policy "study_plan_coach_all"
   using (public.is_coach_of(student_id))
   with check (public.is_coach_of(student_id));
 
--- ===================== migrations/006_daily_log_topic_text.sql =====================
+-- ===================== 006_daily_log_topic_text.sql =====================
 -- ============================================================================
 -- MIGRATION 006 — Soru girişinde elle yazılan konu
 -- ============================================================================
@@ -1462,7 +1462,7 @@ alter table public.daily_logs
   add column if not exists topic_text text
     check (topic_text is null or char_length(topic_text) <= 120);
 
--- ===================== migrations/007_study_time_entries.sql =====================
+-- ===================== 007_study_time_entries.sql =====================
 -- ============================================================================
 -- MIGRATION 007 — Sorulardan bağımsız çalışma süresi
 -- ============================================================================
@@ -1505,7 +1505,7 @@ create policy "study_time_entries_coach_select"
   on public.study_time_entries for select
   using (public.is_coach_of(student_id));
 
--- ===================== migrations/008_cita_foundation.sql =====================
+-- ===================== 008_cita_foundation.sql =====================
 -- ============================================================================
 -- MIGRATION 008 — Çita temeli
 -- ============================================================================
@@ -2272,7 +2272,7 @@ begin
 end;
 $$;
 
--- ===================== migrations/009_cita_ai.sql =====================
+-- ===================== 009_cita_ai.sql =====================
 -- ============================================================================
 -- MIGRATION 009 — Çita AI: sohbet, kaynak kataloğu, soru fotoğrafı kotası,
 -- yanlış defteri (Çita+), kişisel tekrar oturumları
@@ -2578,7 +2578,7 @@ select * from (values
 ) as v(exam, exam_part, subject, topic, level, type, title, url, source_name, notes, last_checked)
 where not exists (select 1 from public.resources r where r.title = v.title);
 
--- ===================== migrations/010_cita_parent_billing_admin.sql =====================
+-- ===================== 010_cita_parent_billing_admin.sql =====================
 -- ============================================================================
 -- MIGRATION 010 — Veli erişimi, satın alma niyeti/olayları, koç atama
 -- ============================================================================
@@ -2886,7 +2886,7 @@ $$;
 revoke all on function public.cita_admin_students() from public, anon;
 grant execute on function public.cita_admin_students() to authenticated;
 
--- ===================== migrations/011_cita_exams.sql =====================
+-- ===================== 011_cita_exams.sql =====================
 -- ============================================================================
 -- MIGRATION 011 — Deneme kaydı: atomik + idempotent
 -- ============================================================================
@@ -2943,7 +2943,7 @@ $$;
 revoke all on function public.cita_save_exam(uuid, text, text, date, jsonb) from public, anon;
 grant execute on function public.cita_save_exam(uuid, text, text, date, jsonb) to authenticated;
 
--- ===================== migrations/012_cita_account_deletion.sql =====================
+-- ===================== 012_cita_account_deletion.sql =====================
 -- ============================================================================
 -- MIGRATION 012 — Hesap silme Çita tablolarında takılmasın
 -- ============================================================================
@@ -3005,3 +3005,786 @@ begin
   end loop;
 end;
 $$;
+
+-- ===================== 013_cita_coaching_requests.sql =====================
+-- ============================================================================
+-- MIGRATION 013 — Çita Bire Bir koçluk talepleri
+-- ============================================================================
+-- Bire Bir artık mağazadan doğrudan satın alınmaz: öğrenci uygulamadan bir
+-- koçluk talep formu doldurur, ekip iletişime geçip koç havuzundan eşleştirir.
+-- - Öğrenci yalnızca kendi adına talep oluşturur ve kendi taleplerini görür.
+-- - Aynı anda tek açık talep (new / contacted): tekrar gönderim çift kayıt yazmaz.
+-- - Yönetici (is_admin) tümünü görür ve durumunu günceller.
+-- Idempotenttir.
+-- ============================================================================
+
+create table if not exists public.coaching_requests (
+  id            uuid primary key default gen_random_uuid(),
+  student_id    uuid not null references public.profiles(id) on delete cascade,
+  full_name     text not null check (char_length(trim(full_name)) between 2 and 120),
+  phone         text not null check (phone ~ '^[0-9+() -]{10,20}$'),
+  contact_pref  text not null default 'telefon' check (contact_pref in ('telefon', 'whatsapp', 'e-posta')),
+  contact_time  text check (contact_time is null or contact_time in ('sabah', 'öğlen', 'akşam', 'farketmez')),
+  track         text check (track is null or track in ('YKS', 'LGS')),
+  grade         text check (grade is null or char_length(grade) <= 40),
+  goal          text check (goal is null or char_length(goal) <= 200),
+  notes         text check (notes is null or char_length(notes) <= 1000),
+  status        text not null default 'new' check (status in ('new', 'contacted', 'matched', 'closed')),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+create unique index if not exists coaching_requests_one_open
+  on public.coaching_requests (student_id) where status in ('new', 'contacted');
+create index if not exists coaching_requests_status_idx on public.coaching_requests (status, created_at desc);
+
+alter table public.coaching_requests enable row level security;
+
+drop policy if exists "coaching_requests_insert_own" on public.coaching_requests;
+create policy "coaching_requests_insert_own" on public.coaching_requests for insert
+  with check (student_id = auth.uid() and status = 'new');
+
+drop policy if exists "coaching_requests_select" on public.coaching_requests;
+create policy "coaching_requests_select" on public.coaching_requests for select
+  using (student_id = auth.uid() or public.is_admin());
+
+drop policy if exists "coaching_requests_admin_update" on public.coaching_requests;
+create policy "coaching_requests_admin_update" on public.coaching_requests for update
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Öğrenci formu: açık talep varsa onu döndürür (çift kayıt yok), yoksa yenisini yazar.
+create or replace function public.cita_request_coaching(
+  p_full_name text, p_phone text, p_contact_pref text, p_contact_time text, p_grade text, p_goal text, p_notes text
+) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_track text;
+  v_row public.coaching_requests;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  select * into v_row from public.coaching_requests where student_id = v_uid and status in ('new', 'contacted');
+  if found then
+    return jsonb_build_object('status', 'already_open', 'id', v_row.id, 'created_at', v_row.created_at);
+  end if;
+  select track into v_track from public.profiles where id = v_uid;
+  insert into public.coaching_requests (student_id, full_name, phone, contact_pref, contact_time, track, grade, goal, notes)
+  values (v_uid, trim(p_full_name), regexp_replace(trim(p_phone), '\s+', ' ', 'g'), coalesce(nullif(p_contact_pref, ''), 'telefon'),
+          nullif(p_contact_time, ''), case when v_track in ('YKS', 'LGS') then v_track end,
+          nullif(trim(coalesce(p_grade, '')), ''), nullif(trim(coalesce(p_goal, '')), ''), nullif(trim(coalesce(p_notes, '')), ''))
+  returning * into v_row;
+  return jsonb_build_object('status', 'created', 'id', v_row.id, 'created_at', v_row.created_at);
+exception when unique_violation then
+  -- Eşzamanlı iki gönderim: ikincisi açık talebi döndürür.
+  select * into v_row from public.coaching_requests where student_id = v_uid and status in ('new', 'contacted');
+  return jsonb_build_object('status', 'already_open', 'id', v_row.id, 'created_at', v_row.created_at);
+end;
+$$;
+
+revoke all on function public.cita_request_coaching(text, text, text, text, text, text, text) from public, anon;
+grant execute on function public.cita_request_coaching(text, text, text, text, text, text, text) to authenticated;
+
+-- ===================== 014_cita_free_limits.sql =====================
+-- =============================================================================
+-- 014 — Ücretsiz paket sınırları
+--   * Soru fotoğrafı: ücretsizde TOPLAM 3 hak (günlük değil); Çita+/Bire Bir günlük 15.
+--   * Çita ile sohbet: ücretsizde TOPLAM 3 mesaj; ücretli paketlerde sınırsız.
+--   * Program: ücretsizde yalnızca ilk hafta (sohbet önerileri ilk haftanın dışına görev ekleyemez).
+-- Ücretsiz haklar tek bir "ömür boyu" kovada tutulur: quota_day = 1970-01-01.
+-- Erişim kararı sunucuda; istemci yalnızca gösterir.
+-- =============================================================================
+
+insert into public.cita_settings (key, value) values
+  ('chat_limits', '{"free": 3, "plus": null, "bire_bir": null}')
+on conflict (key) do nothing;
+
+-- Ücretsiz: tek ömür boyu kova. Ücretli: İstanbul günü.
+create or replace function public.cita_quota_day(p_student uuid)
+returns date language sql security definer set search_path = public stable as $$
+  select case when public.cita_effective_tier(p_student) = 'free' then date '1970-01-01' else public.cita_today() end;
+$$;
+revoke all on function public.cita_quota_day(uuid) from public, anon;
+grant execute on function public.cita_quota_day(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Soru fotoğrafı (009'daki fonksiyonların kova farkındalıklı hâli)
+-- ---------------------------------------------------------------------------
+create or replace function public.cita_photo_quota()
+returns jsonb language sql security definer set search_path = public stable as $$
+  select jsonb_build_object(
+    'day', public.cita_quota_day(auth.uid()),
+    'period', case when public.cita_effective_tier(auth.uid()) = 'free' then 'total' else 'day' end,
+    'limit', public.cita_photo_limit(auth.uid()),
+    'used', coalesce((select used from public.photo_usage
+                      where student_id = auth.uid() and day = public.cita_quota_day(auth.uid())), 0),
+    'tier', public.cita_effective_tier(auth.uid()));
+$$;
+revoke all on function public.cita_photo_quota() from public, anon;
+grant execute on function public.cita_photo_quota() to authenticated;
+
+create or replace function public.cita_reserve_photo(p_key text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_day date;
+  v_limit int;
+  v_used int;
+  v_req public.photo_requests;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles where id = v_uid and role = 'student') then
+    raise exception 'student_only' using errcode = '42501';
+  end if;
+  if coalesce(length(p_key), 0) not between 8 and 100 then raise exception 'invalid_key'; end if;
+  v_day := public.cita_quota_day(v_uid);
+
+  select * into v_req from public.photo_requests where student_id = v_uid and idempotency_key = p_key;
+  if found then
+    return jsonb_build_object('outcome', 'existing', 'request', to_jsonb(v_req));
+  end if;
+
+  insert into public.photo_usage (student_id, day) values (v_uid, v_day) on conflict do nothing;
+  select used into v_used from public.photo_usage where student_id = v_uid and day = v_day for update;
+
+  select * into v_req from public.photo_requests where student_id = v_uid and idempotency_key = p_key;
+  if found then
+    return jsonb_build_object('outcome', 'existing', 'request', to_jsonb(v_req));
+  end if;
+
+  v_limit := public.cita_photo_limit(v_uid);
+  if v_used >= v_limit then
+    return jsonb_build_object('outcome', 'limit', 'used', v_used, 'limit', v_limit);
+  end if;
+
+  update public.photo_usage set used = used + 1 where student_id = v_uid and day = v_day;
+  insert into public.photo_requests (student_id, idempotency_key, quota_day, charged)
+  values (v_uid, p_key, v_day, true) returning * into v_req;
+  return jsonb_build_object('outcome', 'reserved', 'request', to_jsonb(v_req), 'used', v_used + 1, 'limit', v_limit);
+end;
+$$;
+revoke all on function public.cita_reserve_photo(text) from public, anon;
+grant execute on function public.cita_reserve_photo(text) to authenticated;
+
+-- Ücretsizler için 3 toplam hak: daha önce günlük kovalarda harcananlar sayılır.
+-- (Geliştirme verisinde günlük kullananların toplam kovası bir kez doldurulur.)
+insert into public.photo_usage (student_id, day, used)
+select u.student_id, date '1970-01-01', least(sum(u.used), 1000)::int
+from public.photo_usage u
+where u.day <> date '1970-01-01' and public.cita_effective_tier(u.student_id) = 'free'
+group by u.student_id
+on conflict (student_id, day) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Sohbet hakkı
+-- ---------------------------------------------------------------------------
+create table if not exists public.chat_usage (
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  day        date not null,
+  used       int  not null default 0 check (used >= 0),
+  primary key (student_id, day)
+);
+alter table public.chat_usage enable row level security;
+drop policy if exists "chat_usage_select_own" on public.chat_usage;
+create policy "chat_usage_select_own" on public.chat_usage for select using (student_id = auth.uid());
+
+-- Her kullanıcı mesajı en fazla bir kez hak düşürür; AI hatasında iade edilir.
+create table if not exists public.chat_charges (
+  user_message_id uuid primary key references public.chat_messages(id) on delete cascade,
+  student_id      uuid not null references public.profiles(id) on delete cascade,
+  quota_day       date not null,
+  charged         boolean not null default true,
+  created_at      timestamptz not null default now()
+);
+alter table public.chat_charges enable row level security;
+drop policy if exists "chat_charges_select_own" on public.chat_charges;
+create policy "chat_charges_select_own" on public.chat_charges for select using (student_id = auth.uid());
+
+-- null = sınırsız
+create or replace function public.cita_chat_limit(p_student uuid)
+returns int language sql security definer set search_path = public stable as $$
+  select (value ->> public.cita_effective_tier(p_student))::int
+  from public.cita_settings where key = 'chat_limits';
+$$;
+revoke all on function public.cita_chat_limit(uuid) from public, anon;
+grant execute on function public.cita_chat_limit(uuid) to authenticated, service_role;
+
+create or replace function public.cita_chat_quota()
+returns jsonb language sql security definer set search_path = public stable as $$
+  select jsonb_build_object(
+    'period', case when public.cita_effective_tier(auth.uid()) = 'free' then 'total' else 'day' end,
+    'limit', public.cita_chat_limit(auth.uid()),
+    'used', coalesce((select used from public.chat_usage
+                      where student_id = auth.uid() and day = public.cita_quota_day(auth.uid())), 0),
+    'tier', public.cita_effective_tier(auth.uid()));
+$$;
+revoke all on function public.cita_chat_quota() from public, anon;
+grant execute on function public.cita_chat_quota() to authenticated;
+
+/*
+  Mesaj için hak ayır. outcome: 'reserved' (hak düştü), 'existing' (bu mesaj
+  zaten ücretlendirildi), 'limit' (hak yok, düşmedi), 'unlimited'.
+*/
+create or replace function public.cita_reserve_chat(p_message uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_day date;
+  v_limit int;
+  v_used int;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.chat_messages where id = p_message and student_id = v_uid and role = 'user') then
+    raise exception 'not_found';
+  end if;
+  v_limit := public.cita_chat_limit(v_uid);
+  if v_limit is null then return jsonb_build_object('outcome', 'unlimited'); end if;
+  v_day := public.cita_quota_day(v_uid);
+
+  insert into public.chat_usage (student_id, day) values (v_uid, v_day) on conflict do nothing;
+  select used into v_used from public.chat_usage where student_id = v_uid and day = v_day for update;
+
+  if exists (select 1 from public.chat_charges where user_message_id = p_message and charged) then
+    return jsonb_build_object('outcome', 'existing', 'used', v_used, 'limit', v_limit);
+  end if;
+  if v_used >= v_limit then
+    return jsonb_build_object('outcome', 'limit', 'used', v_used, 'limit', v_limit);
+  end if;
+
+  update public.chat_usage set used = used + 1 where student_id = v_uid and day = v_day;
+  insert into public.chat_charges (user_message_id, student_id, quota_day, charged)
+  values (p_message, v_uid, v_day, true)
+  on conflict (user_message_id) do update set charged = true, quota_day = excluded.quota_day;
+  return jsonb_build_object('outcome', 'reserved', 'used', v_used + 1, 'limit', v_limit);
+end;
+$$;
+revoke all on function public.cita_reserve_chat(uuid) from public, anon;
+grant execute on function public.cita_reserve_chat(uuid) to authenticated;
+
+-- Yalnızca sunucu: cevap üretilemezse hakkı bir kez iade et.
+create or replace function public.cita_refund_chat(p_message uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_c public.chat_charges;
+begin
+  if auth.role() <> 'service_role' then raise exception 'service_only' using errcode = '42501'; end if;
+  select * into v_c from public.chat_charges where user_message_id = p_message for update;
+  if not found or not v_c.charged then return; end if;
+  update public.chat_usage set used = greatest(0, used - 1) where student_id = v_c.student_id and day = v_c.quota_day;
+  update public.chat_charges set charged = false where user_message_id = p_message;
+end;
+$$;
+revoke all on function public.cita_refund_chat(uuid) from public, anon, authenticated;
+grant execute on function public.cita_refund_chat(uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Program: ücretsizde yalnızca ilk hafta
+-- ---------------------------------------------------------------------------
+-- Ücretsiz öğrencinin program penceresi: ilk planın başladığı haftanın Pazartesisi → ilk plan günü + 6
+-- (program yarın başlıyorsa bugün de pencerede kalır). Ücretli: null (sınır yok).
+create or replace function public.cita_free_plan_window(p_student uuid)
+returns daterange language sql security definer set search_path = public stable as $$
+  select case when public.cita_effective_tier(p_student) = 'free' then
+    (select daterange(first_plan_date - (extract(isodow from first_plan_date)::int - 1), first_plan_date + 7)
+     from public.plan_state where student_id = p_student)
+  end;
+$$;
+revoke all on function public.cita_free_plan_window(uuid) from public, anon;
+grant execute on function public.cita_free_plan_window(uuid) to authenticated, service_role;
+
+create or replace function public.cita_create_proposal(p_idempotency_key text, p_source text, p_summary text, p_ops jsonb)
+returns public.plan_proposals language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rev bigint;
+  v_p public.plan_proposals;
+  v_win daterange;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles where id = v_uid and role = 'student') then
+    raise exception 'student_only' using errcode = '42501';
+  end if;
+  if p_source not in ('chat','review','system') then raise exception 'invalid_source'; end if;
+  if jsonb_typeof(p_ops) <> 'array' or jsonb_array_length(p_ops) = 0 or jsonb_array_length(p_ops) > 30 then
+    raise exception 'invalid_ops';
+  end if;
+  if coalesce(length(p_idempotency_key), 0) not between 8 and 100 then raise exception 'invalid_key'; end if;
+
+  select * into v_p from public.plan_proposals where student_id = v_uid and idempotency_key = p_idempotency_key;
+  if found then return v_p; end if;
+
+  -- Ücretsiz: ilk haftanın dışına görev eklenemez/taşınamaz.
+  v_win := public.cita_free_plan_window(v_uid);
+  if v_win is not null and exists (
+    select 1 from jsonb_array_elements(p_ops) o
+    where o->>'op' in ('add', 'update') and not (v_win @> (o->'after'->>'date')::date)
+  ) then
+    raise exception 'free_week_only' using errcode = 'P0001';
+  end if;
+
+  select coalesce((select revision from public.plan_state where student_id = v_uid), 0) into v_rev;
+  insert into public.plan_proposals (student_id, created_by, source, summary, ops, base_revision, idempotency_key)
+  values (v_uid, v_uid, p_source, left(p_summary, 500), p_ops, v_rev, p_idempotency_key)
+  on conflict (student_id, idempotency_key) do nothing
+  returning * into v_p;
+  if v_p.id is null then
+    select * into v_p from public.plan_proposals where student_id = v_uid and idempotency_key = p_idempotency_key;
+  end if;
+  return v_p;
+end;
+$$;
+revoke all on function public.cita_create_proposal(text, text, text, jsonb) from public, anon;
+grant execute on function public.cita_create_proposal(text, text, text, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Haftalık program (ücretli paketler): sonraki haftaların programı.
+-- İstemci @cita/core generateWeekPlan ile üretir; sunucu doğrular ve yazar.
+-- Ücretsizde reddedilir (yalnızca ilk hafta).
+-- ---------------------------------------------------------------------------
+alter table public.study_plan_items drop constraint if exists study_plan_items_source_check;
+alter table public.study_plan_items add constraint study_plan_items_source_check
+  check (source in ('manual','onboarding','proposal','coach','weekly'));
+
+create or replace function public.cita_add_week(p_start date, p_tasks jsonb, p_target_minutes int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_track text;
+  v_task jsonb;
+  v_count int;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  select track into v_track from public.profiles where id = v_uid and role = 'student';
+  if v_track is null then raise exception 'student_only' using errcode = '42501'; end if;
+  if public.cita_effective_tier(v_uid) = 'free' then raise exception 'free_week_only' using errcode = 'P0001'; end if;
+  if p_start is null or extract(isodow from p_start) <> 1
+     or p_start < public.cita_today() - 7 or p_start > public.cita_today() + 14 then
+    raise exception 'invalid_start';
+  end if;
+  if jsonb_typeof(p_tasks) <> 'array' or jsonb_array_length(p_tasks) = 0 or jsonb_array_length(p_tasks) > 120 then
+    raise exception 'invalid_tasks';
+  end if;
+  if p_target_minutes is null or p_target_minutes < 30 or p_target_minutes > 6000 then
+    raise exception 'invalid_target';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('cita_week:' || v_uid::text || p_start::text, 0));
+  if exists (select 1 from public.study_plan_items where student_id = v_uid and source = 'weekly'
+             and plan_date between p_start and p_start + 6) then
+    return jsonb_build_object('status', 'already_exists', 'task_count', 0);
+  end if;
+
+  for v_task in select * from jsonb_array_elements(p_tasks) loop
+    if (v_task->>'date')::date not between p_start and p_start + 6
+       or coalesce(length(trim(v_task->>'title')), 0) = 0 or length(v_task->>'title') > 300
+       or coalesce((v_task->>'minutes')::int, -1) not between 1 and 720
+       or coalesce(v_task->>'kind', '') not in ('konu','soru','tekrar','deneme','analiz') then
+      raise exception 'invalid_task: %', v_task;
+    end if;
+  end loop;
+
+  -- Önceden görev olan günlere dokunma (ör. ilk programla çakışan günler).
+  insert into public.study_plan_items (student_id, plan_date, subject_id, title, planned_minutes, kind, source, sort_order)
+  select v_uid, (t->>'date')::date,
+         (select s.id from public.subjects s where s.name = t->>'subject' and s.track = v_track limit 1),
+         left(trim(t->>'title'), 300), (t->>'minutes')::int, t->>'kind', 'weekly', (ord - 1)::int
+  from jsonb_array_elements(p_tasks) with ordinality as x(t, ord)
+  where not exists (select 1 from public.study_plan_items e
+                    where e.student_id = v_uid and e.plan_date = (t->>'date')::date and e.source <> 'weekly');
+  get diagnostics v_count = row_count;
+
+  insert into public.weekly_targets (student_id, week_start, target_minutes)
+  values (v_uid, p_start, p_target_minutes) on conflict do nothing;
+  return jsonb_build_object('status', 'created', 'task_count', v_count);
+end;
+$$;
+revoke all on function public.cita_add_week(date, jsonb, int) from public, anon;
+grant execute on function public.cita_add_week(date, jsonb, int) to authenticated;
+
+-- ===================== 015_cita_unreadable_refund_cap.sql =====================
+-- =============================================================================
+-- 015 — Okunamayan fotoğraf iadesine tavan
+-- Okunamayan fotoğrafı okumaya çalışmak da yapay zekâ maliyeti doğurur. İade
+-- sınırsız olursa bulanık fotoğraf gönderip durmak maliyeti sınırsız yapar.
+--   * Ücretsiz: toplam 2 iade (tek ömür boyu kova, bkz. 014).
+--   * Çita+/Bire Bir: günde 5 iade.
+-- Tavan dolunca okunamayan fotoğraf hak düşürür. 'failed' (bizim tarafımızdaki
+-- hata) her zaman iade edilir.
+-- =============================================================================
+
+insert into public.cita_settings (key, value) values
+  ('photo_unreadable_refunds', '{"free": 2, "plus": 5, "bire_bir": 5}')
+on conflict (key) do nothing;
+
+alter table public.photo_usage add column if not exists refunds int not null default 0 check (refunds >= 0);
+alter table public.photo_requests add column if not exists refunded boolean not null default false;
+
+create or replace function public.cita_photo_refund_limit(p_student uuid)
+returns int language sql security definer set search_path = public stable as $$
+  select coalesce((select (value ->> public.cita_effective_tier(p_student))::int
+                   from public.cita_settings where key = 'photo_unreadable_refunds'), 2);
+$$;
+revoke all on function public.cita_photo_refund_limit(uuid) from public, anon;
+grant execute on function public.cita_photo_refund_limit(uuid) to authenticated, service_role;
+
+create or replace function public.cita_finish_photo(
+  p_request uuid, p_status text, p_fields jsonb default '{}'::jsonb
+) returns public.photo_requests language plpgsql security definer set search_path = public as $$
+declare
+  v_req public.photo_requests;
+  v_refunds int;
+begin
+  if auth.role() <> 'service_role' then raise exception 'service_only' using errcode = '42501'; end if;
+  if p_status not in ('hint', 'unreadable', 'failed') then raise exception 'invalid_status'; end if;
+  select * into v_req from public.photo_requests where id = p_request for update;
+  if not found then raise exception 'not_found'; end if;
+
+  if p_status = 'failed' and v_req.charged then
+    update public.photo_usage set used = greatest(0, used - 1)
+    where student_id = v_req.student_id and day = v_req.quota_day;
+    v_req.charged := false;
+    v_req.refunded := true;
+  elsif p_status = 'unreadable' and v_req.charged then
+    select refunds into v_refunds from public.photo_usage
+    where student_id = v_req.student_id and day = v_req.quota_day for update;
+    if coalesce(v_refunds, 0) < public.cita_photo_refund_limit(v_req.student_id) then
+      update public.photo_usage set used = greatest(0, used - 1), refunds = refunds + 1
+      where student_id = v_req.student_id and day = v_req.quota_day;
+      v_req.charged := false;
+      v_req.refunded := true;
+    end if;
+  end if;
+
+  update public.photo_requests set
+    status = p_status,
+    charged = v_req.charged,
+    refunded = v_req.refunded,
+    image_path = coalesce(p_fields->>'image_path', image_path),
+    subject = coalesce(p_fields->>'subject', subject),
+    topic = coalesce(p_fields->>'topic', topic),
+    question_text = coalesce(p_fields->>'question_text', question_text),
+    hint = coalesce(p_fields->>'hint', hint),
+    solution = coalesce(p_fields->'solution', solution),
+    provider = coalesce(p_fields->>'provider', provider)
+  where id = p_request returning * into v_req;
+  return v_req;
+end;
+$$;
+revoke all on function public.cita_finish_photo(uuid, text, jsonb) from public, anon, authenticated;
+grant execute on function public.cita_finish_photo(uuid, text, jsonb) to service_role;
+
+-- Kotaya kalan iade hakkını ekle (ekranda gösterilir).
+create or replace function public.cita_photo_quota()
+returns jsonb language sql security definer set search_path = public stable as $$
+  select jsonb_build_object(
+    'day', public.cita_quota_day(auth.uid()),
+    'period', case when public.cita_effective_tier(auth.uid()) = 'free' then 'total' else 'day' end,
+    'limit', public.cita_photo_limit(auth.uid()),
+    'used', coalesce((select used from public.photo_usage
+                      where student_id = auth.uid() and day = public.cita_quota_day(auth.uid())), 0),
+    'refundsLeft', greatest(0, public.cita_photo_refund_limit(auth.uid())
+                     - coalesce((select refunds from public.photo_usage
+                                 where student_id = auth.uid() and day = public.cita_quota_day(auth.uid())), 0)),
+    'tier', public.cita_effective_tier(auth.uid()));
+$$;
+revoke all on function public.cita_photo_quota() from public, anon;
+grant execute on function public.cita_photo_quota() to authenticated;
+
+-- ===================== 016_cita_paid_chat_limits.sql =====================
+-- =============================================================================
+-- 016 — Ücretli paketlerde günlük sohbet sınırı
+-- Çita ile sohbet artık hiçbir pakette sınırsız değil (yapay zekâ maliyeti):
+--   * Ücretsiz: toplam 3 mesaj (014)
+--   * Çita+: günde 30 mesaj · Bire Bir: günde 50 mesaj (İstanbul günü, gece yarısı yenilenir)
+-- Sayaç ve iade mantığı 014'teki cita_reserve_chat / cita_refund_chat ile aynı.
+-- =============================================================================
+insert into public.cita_settings (key, value) values
+  ('chat_limits', '{"free": 3, "plus": 30, "bire_bir": 50}')
+on conflict (key) do update set value = excluded.value;
+
+-- ===================== 017_cita_paid_photo_limit_10.sql =====================
+-- =============================================================================
+-- 017 — Ücretli paketlerde soru fotoğrafı hakkı günde 10
+-- Yapay zekâ maliyetini sınırlamak için Çita+ ve Bire Bir'de günde 15 → 10.
+-- Ücretsiz paket değişmedi: toplam 3 soru (014).
+-- Not: Bu değer yönetici panelindeki 'Ayarlar' sayfasından da değiştirilebilir.
+-- =============================================================================
+insert into public.cita_settings (key, value) values
+  ('photo_limits', '{"free": 3, "plus": 10, "bire_bir": 10}')
+on conflict (key) do update set value = excluded.value, updated_at = now();
+
+-- ===================== 018_cita_plan_inputs.sql =====================
+-- =============================================================================
+-- 018 — Program girdileri (dönem planı için)
+-- Tanışmada toplanan program girdilerinin tamamı (şu anki/hedef netler, çalışma
+-- tarzı, seçilen eksik konular, müsaitlik vb.) ve dönemin başlangıcı + sınav günü.
+-- Dönem planı @cita/core generateSeasonPlan ile bu girdilerden deterministik
+-- üretilir; Çita+ sonraki haftaları buradan oluşturur.
+-- =============================================================================
+
+create table if not exists public.plan_inputs (
+  student_id   uuid primary key references public.profiles(id) on delete cascade,
+  profile      jsonb not null,
+  season_start date not null,
+  exam_date    date not null,
+  updated_at   timestamptz not null default now(),
+  check (exam_date > season_start),
+  check (octet_length(profile::text) <= 60000)
+);
+alter table public.plan_inputs enable row level security;
+drop policy if exists "plan_inputs_select" on public.plan_inputs;
+create policy "plan_inputs_select" on public.plan_inputs for select
+  using (student_id = auth.uid() or public.is_coach_of(student_id));
+-- Yazma yalnızca RPC ile.
+
+/*
+  Öğrenci kendi program girdilerini kaydeder (tanışma sonrası ya da güncelleme).
+  Sınav günü yalnızca gelecekte ve en fazla ~2 yıl sonrası olabilir.
+*/
+create or replace function public.cita_save_plan_inputs(p_profile jsonb, p_season_start date, p_exam_date date)
+returns public.plan_inputs language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.plan_inputs;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles where id = v_uid and role = 'student') then
+    raise exception 'student_only' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_profile) <> 'object' or upper(coalesce(p_profile->>'track', '')) not in ('YKS', 'LGS') then
+    raise exception 'invalid_profile';
+  end if;
+  if p_season_start is null or p_season_start < public.cita_today() - 14 or p_season_start > public.cita_today() + 14 then
+    raise exception 'invalid_start';
+  end if;
+  if p_exam_date is null or p_exam_date <= p_season_start or p_exam_date > p_season_start + 800 then
+    raise exception 'invalid_exam_date';
+  end if;
+  if jsonb_typeof(coalesce(p_profile->'weakTopics', '[]'::jsonb)) <> 'array'
+     or jsonb_array_length(coalesce(p_profile->'weakTopics', '[]'::jsonb)) > 400 then
+    raise exception 'invalid_topics';
+  end if;
+
+  insert into public.plan_inputs (student_id, profile, season_start, exam_date)
+  values (v_uid, p_profile, p_season_start, p_exam_date)
+  on conflict (student_id) do update set
+    profile = excluded.profile, season_start = excluded.season_start, exam_date = excluded.exam_date, updated_at = now()
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+revoke all on function public.cita_save_plan_inputs(jsonb, date, date) from public, anon;
+grant execute on function public.cita_save_plan_inputs(jsonb, date, date) to authenticated;
+
+-- ===================== 019_cita_resource_catalog_seed.sql =====================
+-- =============================================================================
+-- 019 — Kaynak kataloğu: ilk öneriler (soru bankası, branş denemesi, genel deneme)
+-- Web'deki kaynak öneri rehberlerinden derlendi (Kasım 2026'da okundu). Rehberler
+-- çoğunlukla kitap adı değil yayınevi + seviye verdiği için başlık 'Yayınevi · Ders
+-- türü' biçimindedir. url = önerinin geldiği sayfa; source_name = yayınevi.
+-- Yönetici panelinden düzenlenebilir/kapatılabilir (approved). Tekrar çalıştırmak
+-- kopya oluşturmaz.
+-- =============================================================================
+
+create unique index if not exists resources_unique_title on public.resources (exam, subject, type, title);
+
+with seed(exam, exam_part, subject, level, type, title, source_name, notes, url) as (values
+  -- ---------------- TYT soru bankaları ----------------
+  ('YKS','TYT','Türkçe','orta','soru bankası','345 Yayınları · TYT Türkçe soru bankası','345 Yayınları','Orta-ileri seviye.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Türkçe','ileri','soru bankası','Bilgi Sarmal · TYT Türkçe soru bankası','Bilgi Sarmal','Netin 25+ ise.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','başlangıç','soru bankası','Tonguç · TYT Türkçe soru bankası','Tonguç Akademi','Net 0–15 aralığı için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','orta','soru bankası','Hız ve Renk · TYT Türkçe soru bankası','Hız ve Renk','Net 15–25 aralığı için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','ileri','soru bankası','Apotemi · TYT Türkçe ve paragraf','Apotemi','Net 32+ için.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','başlangıç','soru bankası','Paragrafik · Paragraf soru bankası','Paragrafik','Paragrafa yeni başlayanlar (net 0–15).','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Türkçe','orta','soru bankası','Yayın Denizi PRO · Paragraf','Yayın Denizi','Paragraf, net 15–25.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Matematik','başlangıç','soru bankası','Alt Yapı · TYT Matematik fasikülleri','Alt Yapı','Temeli zayıf olanlar (net 0–5).','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','başlangıç','soru bankası','Yarı Çap · TYT Matematik','Yarı Çap','Başlangıç seviyesi.','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','orta','soru bankası','Merkez Yayınları · TYT Matematik','Merkez Yayınları','Orta seviye (net 5–15).','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','orta','soru bankası','Hız ve Renk · TYT Matematik','Hız ve Renk','Net 15–25.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Bilgi Sarmal · TYT Matematik soru bankası','Bilgi Sarmal','Net 25–35.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Orijinal · TYT Matematik','Orijinal Yayınları','İleri seviye.','https://unikazan.com/blog/en-guncel-tyt-matematik-kaynak-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Acil Matematik · TYT','Acil Yayınları','Net 35+ için.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Matematik','ileri','soru bankası','Apotemi · TYT Matematik','Apotemi','Zor soru pratiği.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Fizik','orta','soru bankası','Bilgenç · TYT Fizik soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Fizik','orta','soru bankası','345 Yayınları · TYT Fizik soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Fizik','tümü','soru bankası','Palme · TYT Fen konu + test','Palme','Konu anlatımı ve test birlikte.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Kimya','orta','soru bankası','Bilgenç · TYT Kimya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Kimya','orta','soru bankası','345 Yayınları · TYT Kimya soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Kimya','tümü','soru bankası','Palme · TYT Kimya','Palme','Görsel anlatımıyla öneriliyor.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Biyoloji','orta','soru bankası','Bilgenç · TYT Biyoloji soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Biyoloji','tümü','soru bankası','Palme · TYT Biyoloji','Palme','Görsel anlatımıyla öneriliyor.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Biyoloji','orta','soru bankası','Bilgi Sarmal · TYT Biyoloji','Bilgi Sarmal','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Tarih','orta','soru bankası','345 Yayınları · TYT Tarih soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Tarih','orta','soru bankası','Benim Hocam · Tarih konu + soru','Benim Hocam','Video destekli.','https://sinavtime.com/yks-tyt-ayt-tarih-kitap-onerileri/'),
+  ('YKS','TYT','Tarih','tümü','soru bankası','3D Yayınları · TYT-AYT Tarih','3D Yayınları','TYT ve AYT ortak kaynak.','https://sinavtime.com/yks-tyt-ayt-tarih-kitap-onerileri/'),
+  ('YKS','TYT','Coğrafya','orta','soru bankası','345 Yayınları · TYT Coğrafya soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Coğrafya','orta','soru bankası','Bilgenç · TYT Coğrafya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Coğrafya','tümü','soru bankası','Yediiklim · TYT Sosyal Bilimler','Yediiklim','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Felsefe','orta','soru bankası','345 Yayınları · TYT Felsefe soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Felsefe','tümü','soru bankası','Yediiklim · TYT Sosyal Bilimler','Yediiklim','Felsefe ve din dahil.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','TYT','Din Kültürü','tümü','soru bankası','Hız ve Renk · Felsefe ve Din Kültürü','Hız ve Renk','','https://rehberpanda.com/blog/2026-yks-en-iyi-soru-bankasi-onerileri/'),
+  -- ---------------- AYT soru bankaları ----------------
+  ('YKS','AYT','Matematik (AYT)','başlangıç','soru bankası','Orijinal · AYT Matematik','Orijinal Yayınları','Net 0–10.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Matematik (AYT)','orta','soru bankası','Limit · AYT Matematik','Limit Yayınları','Net 10–20.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','orta','soru bankası','Bilgi Sarmal · AYT Matematik','Bilgi Sarmal','Net 10–20.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Karekök · AYT Matematik','Karekök','Net 20–30.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Acil Yayınları · AYT Matematik','Acil Yayınları','İleri seviye.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Matematik (AYT)','ileri','soru bankası','Apotemi · AYT Matematik','Apotemi','Net 30+.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','orta','soru bankası','Bilgenç · AYT Fizik soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Fizik (AYT)','orta','soru bankası','Esen · AYT Fizik','Esen Yayınları','Dengeli zorluk.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','ileri','soru bankası','Kafadengi · AYT Fizik','Kafadengi','İleri seviye.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Fizik (AYT)','ileri','soru bankası','Acil Yayınları · AYT Fizik','Acil Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Kimya (AYT)','orta','soru bankası','Bilgenç · AYT Kimya soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Kimya (AYT)','orta','soru bankası','Palme · AYT Kimya','Palme','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Kimya (AYT)','ileri','soru bankası','Kafadengi · AYT Kimya','Kafadengi','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Biyoloji (AYT)','orta','soru bankası','Bilgenç · AYT Biyoloji soru bankası','Bilgenç','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Biyoloji (AYT)','orta','soru bankası','Palme · AYT Biyoloji','Palme','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Biyoloji (AYT)','ileri','soru bankası','Esen · AYT Biyoloji','Esen Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Edebiyat','başlangıç','soru bankası','Benim Hocam · AYT Edebiyat','Benim Hocam','Video destekli, başlangıç-orta.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Edebiyat','orta','soru bankası','Palme · AYT Edebiyat','Palme','','https://www.bilgenc.com/ayt-edebiyat-kitap-onerileri/'),
+  ('YKS','AYT','Edebiyat','ileri','soru bankası','Bilgi Sarmal · AYT Edebiyat','Bilgi Sarmal','Eser-yazar ve yorum soruları bol.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','Hız ve Renk · AYT Tarih','Hız ve Renk','Kronolojik sıra, harita ve görsel sorular.','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','FDD · AYT Tarih','FDD Yayınları','Kronoloji odaklı.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Tarih (AYT)','orta','soru bankası','Bilgi Sarmal · AYT Tarih','Bilgi Sarmal','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Coğrafya (AYT)','orta','soru bankası','Palme · AYT Coğrafya','Palme','Türkiye ve dünya coğrafyası dengeli.','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Coğrafya (AYT)','orta','soru bankası','FDD · AYT Coğrafya','FDD Yayınları','Harita ve tablo soruları.','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Coğrafya (AYT)','tümü','soru bankası','3D Yayınları · AYT Coğrafya','3D Yayınları','','https://www.kitapsec.com/blog/2026-ayt-kitap-onerileri-186.html'),
+  ('YKS','AYT','Felsefe Grubu (AYT)','orta','soru bankası','345 Yayınları · Felsefe grubu soru bankası','345 Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  -- ---------------- YKS branş denemeleri ----------------
+  ('YKS','TYT','Türkçe','tümü','deneme','Bilgi Sarmal · TYT Türkçe branş denemeleri','Bilgi Sarmal','Konuyu bitirdikten sonra; soru bankasının yerine geçmez.','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Matematik','tümü','deneme','Bilgi Sarmal · TYT Matematik branş denemeleri','Bilgi Sarmal','','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Matematik','tümü','deneme','Marka Yayınları · TYT Geometri denemeleri','Marka Yayınları','Geometri branş denemesi.','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Fizik','tümü','deneme','3D Yayınları · TYT Simülasyon Fizik denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Kimya','tümü','deneme','3D Yayınları · TYT Simülasyon Kimya denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','TYT','Tarih','tümü','deneme','Bilgi Sarmal · TYT Sosyal Bilimler branş denemeleri','Bilgi Sarmal','Tarih, coğrafya, felsefe, din.','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','TYT','Coğrafya','tümü','deneme','3D Yayınları · TYT Sosyal Bilimler simülasyon denemeleri','3D Yayınları','','https://www.akakce.com/yks-kitaplari/deneme-seti.html'),
+  ('YKS','AYT','Matematik (AYT)','tümü','deneme','Ergi Yayınları · AYT Matematik denemeleri','Ergi Yayınları','','https://www.kitapisler.com/YKS-Denemeleri-1258'),
+  ('YKS','AYT','Fizik (AYT)','tümü','deneme','Aydın Yayınları · AYT Fizik branş denemeleri','Aydın Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Kimya (AYT)','tümü','deneme','Bilgi Sarmal · AYT Kimya branş denemeleri','Bilgi Sarmal','','https://www.bilgisarmal.com/seri/brans-denemeleri'),
+  ('YKS','AYT','Kimya (AYT)','tümü','deneme','Ferrum Yayınları · AYT Kimya branş denemeleri','Ferrum Yayınları','','https://unikazan.com/blog/tyt-ayt-en-iyi-yayinlar-2027/'),
+  ('YKS','AYT','Biyoloji (AYT)','tümü','deneme','Edu Yayınları · AYT Biyoloji branş denemeleri','Edu Yayınları','','https://www.kitapisler.com/YKS-Denemeleri-1258'),
+  -- ---------------- YKS genel denemeler ----------------
+  ('YKS','TYT','Genel','tümü','deneme','3D Yayınları · TYT genel denemeleri','3D Yayınları','ÖSYM tarzına yakın.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Genel','tümü','deneme','Limit · TYT genel denemeleri','Limit Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','TYT','Genel','başlangıç','deneme','ENS · TYT denemeleri','ENS Yayınları','Kolay seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','orta','deneme','Hız ve Renk · TYT denemeleri','Hız ve Renk','Orta seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','orta','deneme','Mikro Orijinal · TYT denemeleri','Orijinal Yayınları','Orta seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','TYT','Genel','ileri','deneme','Yayın Denizi PRO · TYT denemeleri','Yayın Denizi','İleri seviye.','https://unikazan.com/blog/en-guncel-tyt-deneme-onerileri-kolaydan-zora/'),
+  ('YKS','AYT','Genel','tümü','deneme','Limit · AYT genel denemeleri','Limit Yayınları','2 haftada bir AYT denemesi önerilir.','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Genel','tümü','deneme','3D Yayınları · AYT genel denemeleri','3D Yayınları','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  ('YKS','AYT','Genel','tümü','deneme','Bilgi Sarmal · AYT genel denemeleri','Bilgi Sarmal','','https://rehberpanda.com/blog/2026-yks-en-iyi-kaynak-onerileri-ders-ders-tam-liste/'),
+  -- ---------------- LGS soru bankaları ----------------
+  ('LGS','LGS','Matematik','orta','soru bankası','Nitelik · LGS Matematik soru bankası','Nitelik Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Fenomen · LGS Matematik soru bankası','Fenomen Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Hız Yayınları · 8. sınıf Matematik soru bankası','Hız Yayınları','Yeni nesil sorulara geçiş.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Matematik','orta','soru bankası','Okyanus · 8. sınıf Matematik soru bankası','Okyanus Yayınları','Video çözümlü.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Matematik','ileri','soru bankası','Nitelik · Nitelikli Matematik soru bankası','Nitelik Yayınları','Üst seviye.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','Nitelik · LGS Fen Bilimleri soru bankası','Nitelik Yayınları','Deney temelli sorular.','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','KR Akademi · 8. sınıf Fen çeyrek fasikülleri','KR Akademi','','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','ileri','soru bankası','Nitelik · Fen Bilimleri Nitelikli Sorular','Nitelik Yayınları','Üst düzey sorular.','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Fen Bilimleri','orta','soru bankası','Hız ve Renk · Fen Bilimleri soru bankası','Hız ve Renk','','https://rehberpanda.com/blog/2026-lgs-fen-bilimleri-kaynak-onerileri/'),
+  ('LGS','LGS','Türkçe','başlangıç','soru bankası','Editör · Paragrafın Ritmi','Editör Yayınları','Paragrafa başlangıç.','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','Türkçe','orta','soru bankası','Nitelik · Süper Paragraf','Nitelik Yayınları','','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','Türkçe','ileri','soru bankası','Okyanus · Master Türkçe soru bankası','Okyanus Yayınları','İleri seviye.','https://ojen.com.tr/lgs-2026-icin-tavsiye-edilen-yeni-nesil-paragraf-soru-bankalari-hangileri'),
+  ('LGS','LGS','T.C. İnkılap Tarihi','orta','soru bankası','Okyanus · İnkılap Tarihi soru bankası','Okyanus Yayınları','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','T.C. İnkılap Tarihi','orta','soru bankası','Karekök · İnkılap Tarihi soru bankası','Karekök','','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  -- ---------------- LGS denemeler ----------------
+  ('LGS','LGS','Matematik','ileri','deneme','Nitelik · LGS Matematik denemeleri','Nitelik Yayınları','20 deneme.','https://rehberpanda.com/kaynak-onerileri/lgs/'),
+  ('LGS','LGS','Fen Bilimleri','tümü','deneme','Nitelik · LGS Fen Bilimleri denemeleri','Nitelik Yayınları','20 deneme.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Türkçe','tümü','deneme','Nitelik · LGS Türkçe denemeleri','Nitelik Yayınları','20 deneme.','https://www.mathclubs.org/post/lgs-2026-matematik-kaynak-%C3%B6nerileri'),
+  ('LGS','LGS','Genel','tümü','deneme','Nitelik · LGS 20''li deneme','Nitelik Yayınları','','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','ileri','deneme','Nitelik · LGS Nitelikli deneme','Nitelik Yayınları','Nitelikli soru ağırlıklı.','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','tümü','deneme','Tonguç Akademi · LGS denemeleri','Tonguç Akademi','','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/'),
+  ('LGS','LGS','Genel','tümü','deneme','Hız ve Renk · LGS deneme seti','Hız ve Renk','15 deneme.','https://rehberpanda.com/blog/2026-lgs-deneme-seti-onerileri/')
+)
+insert into public.resources (exam, exam_part, subject, level, type, title, source_name, notes, url, approved, last_checked)
+select exam, exam_part, subject, level, type, title, source_name, notes, url, true, date '2026-11-27' from seed
+on conflict (exam, subject, type, title) do nothing;
+
+-- ===================== 020_cita_consents_reports.sql =====================
+-- =============================================================================
+-- 020 — Onaylar (kullanım koşulları/KVKK, yapay zekâ veri paylaşımı) ve
+--       yapay zekâ yanıtı bildirme
+-- App Store 5.1.2(i): kişisel veri üçüncü taraf yapay zekâya (Anthropic)
+-- gönderilmeden önce açık izin alınmalı. İzin sunucuda tutulur; sohbet ve soru
+-- fotoğrafı uçları izin yoksa yapay zekâyı çağırmaz. İzin geri alınabilir.
+-- =============================================================================
+
+create table if not exists public.user_consents (
+  user_id        uuid primary key references public.profiles(id) on delete cascade,
+  terms_version  text,
+  terms_at       timestamptz,
+  ai_version     text,
+  ai_granted_at  timestamptz,
+  ai_revoked_at  timestamptz,
+  updated_at     timestamptz not null default now()
+);
+alter table public.user_consents enable row level security;
+drop policy if exists "user_consents_select_own" on public.user_consents;
+create policy "user_consents_select_own" on public.user_consents for select using (user_id = auth.uid());
+-- Yazma yalnızca RPC ile.
+
+/*
+  p_kind: 'terms' (kullanım koşulları + gizlilik/KVKK okundu) | 'ai' (yapay zekâ ile işleme ve
+  yurt dışına aktarım izni). p_granted=false yalnızca 'ai' için (izni geri alma).
+*/
+create or replace function public.cita_record_consent(p_kind text, p_version text, p_granted boolean default true)
+returns public.user_consents language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.user_consents;
+begin
+  if v_uid is null then raise exception 'auth_required' using errcode = '42501'; end if;
+  if p_kind not in ('terms', 'ai') then raise exception 'invalid_kind'; end if;
+  if coalesce(length(p_version), 0) not between 1 and 40 then raise exception 'invalid_version'; end if;
+  if p_kind = 'terms' and not p_granted then raise exception 'terms_cannot_be_revoked'; end if;
+
+  insert into public.user_consents (user_id) values (v_uid) on conflict do nothing;
+  if p_kind = 'terms' then
+    update public.user_consents set terms_version = p_version, terms_at = now(), updated_at = now() where user_id = v_uid;
+  elsif p_granted then
+    update public.user_consents set ai_version = p_version, ai_granted_at = now(), ai_revoked_at = null, updated_at = now() where user_id = v_uid;
+  else
+    update public.user_consents set ai_revoked_at = now(), updated_at = now() where user_id = v_uid;
+  end if;
+  select * into v_row from public.user_consents where user_id = v_uid;
+  return v_row;
+end;
+$$;
+revoke all on function public.cita_record_consent(text, text, boolean) from public, anon;
+grant execute on function public.cita_record_consent(text, text, boolean) to authenticated;
+
+-- Sunucu (servis rolü ya da kullanıcının kendisi) için: yapay zekâ izni geçerli mi?
+create or replace function public.cita_ai_allowed(p_user uuid)
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (select 1 from public.user_consents
+                 where user_id = p_user and ai_granted_at is not null and ai_revoked_at is null);
+$$;
+revoke all on function public.cita_ai_allowed(uuid) from public, anon;
+grant execute on function public.cita_ai_allowed(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Yapay zekâ yanıtı bildirme (yanlış, uygunsuz ya da zararlı içerik)
+-- ---------------------------------------------------------------------------
+create table if not exists public.ai_reports (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references public.profiles(id) on delete cascade,
+  chat_message_id  uuid references public.chat_messages(id) on delete set null,
+  photo_request_id uuid references public.photo_requests(id) on delete set null,
+  reason           text not null check (reason in ('yanlis', 'uygunsuz', 'zararli', 'diger')),
+  note             text not null default '' check (char_length(note) <= 500),
+  status           text not null default 'new' check (status in ('new', 'reviewed')),
+  created_at       timestamptz not null default now(),
+  check (chat_message_id is not null or photo_request_id is not null)
+);
+create index if not exists idx_ai_reports_status on public.ai_reports(status, created_at desc);
+alter table public.ai_reports enable row level security;
+drop policy if exists "ai_reports_insert_own" on public.ai_reports;
+create policy "ai_reports_insert_own" on public.ai_reports for insert
+  with check (
+    user_id = auth.uid()
+    and (chat_message_id is null or exists (select 1 from public.chat_messages m where m.id = chat_message_id and m.student_id = auth.uid()))
+    and (photo_request_id is null or exists (select 1 from public.photo_requests p where p.id = photo_request_id and p.student_id = auth.uid()))
+  );
+drop policy if exists "ai_reports_select" on public.ai_reports;
+create policy "ai_reports_select" on public.ai_reports for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists "ai_reports_admin_update" on public.ai_reports;
+create policy "ai_reports_admin_update" on public.ai_reports for update using (public.is_admin()) with check (public.is_admin());

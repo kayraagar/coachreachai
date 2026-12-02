@@ -32,7 +32,20 @@ const FEATURES: Record<Tier, Feature[]> = {
   ],
 };
 
-export const DEFAULT_PHOTO_LIMITS: Record<Tier, number> = { free: 3, plus: 15, bire_bir: 15 };
+/** Soru fotoğrafı hakkı: ücretsizde TOPLAM, ücretli paketlerde GÜNLÜK (bkz. migration 014). */
+export const DEFAULT_PHOTO_LIMITS: Record<Tier, number> = { free: 3, plus: 10, bire_bir: 10 };
+/** Çita ile sohbet mesajı: ücretsizde TOPLAM 3; ücretli paketlerde GÜNLÜK (bkz. migration 016). */
+export const DEFAULT_CHAT_LIMITS: Record<Tier, number> = { free: 3, plus: 30, bire_bir: 50 };
+/**
+ * Liste fiyatı (Türkiye App Store, KDV dahil). Gösterim içindir; satın alma ekranında
+ * mağazanın döndürdüğü fiyat esastır. App Store Connect'teki fiyatla aynı tutulmalı.
+ */
+export const PLUS_MONTHLY_PRICE_TL = "499,99";
+
+/** Ücretsiz pakette yalnızca ilk hafta programı. */
+export const FREE_PLAN_WEEKS = 1;
+/** Ücretsiz haklar toplam mı (true) yoksa günlük mü yenilenir. */
+export const quotaIsTotal = (tier: Tier) => tier === "free";
 
 export function hasFeature(tier: Tier, feature: Feature): boolean {
   return FEATURES[tier].includes(feature);
@@ -76,10 +89,11 @@ export function renewingCount(subs: Subscription[], now: Date): number {
   return subs.filter((s) => s.willRenew && grantsAccess(s, now)).length;
 }
 
-export const TRIAL_DAYS = 14;
+/** Çita+ ücretsiz deneme sunulmuyor (0 = kapalı). Açmak için gün sayısı ver. */
+export const TRIAL_DAYS = 0;
 
 export function trialEligible(input: { trialUsed: boolean; subs: Subscription[]; now: Date }): boolean {
-  if (input.trialUsed) return false;
+  if (TRIAL_DAYS <= 0 || input.trialUsed) return false;
   return effectiveTier(input.subs, input.now) === "free";
 }
 

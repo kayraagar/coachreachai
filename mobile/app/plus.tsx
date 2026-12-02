@@ -1,6 +1,6 @@
 /**
  * Çita+ tanıtımı: önce öğrencinin KENDİ verisinden gerçek bir analiz örneği,
- * sonra isteğe bağlı 14 günlük deneme. Veri yetersizse kişisel bulgu yok.
+ * sonra Çita+'ya geçiş (ücretsiz deneme yok). Veri yetersizse kişisel bulgu yok.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Text } from "react-native";
@@ -38,10 +38,10 @@ export default function Plus() {
   return (
     <Screen>
       <Row>
-        <Mascot size={52} mood="focus" />
+        <Mascot size={72} pose="fikir" />
         <H1>Çita+</H1>
       </Row>
-      <P muted>Kişisel yanlış defteri, tekrarlayan hata analizi, kişisel tekrar oturumları ve günde 15 soru fotoğrafı.</P>
+      <P muted>Her hafta yeni program, Çita ile günde 30 mesaj, yanlış defteri, hata analizi, kişisel tekrar oturumları ve günde 10 soru fotoğrafı.</P>
 
       <H2>Senin verinden bir örnek</H2>
       <Card accent={preview.kind !== "insufficient"}>
@@ -54,13 +54,11 @@ export default function Plus() {
         <Card>
           <Text style={[type.body, { color: colors.success }]}>Çita+ özelliklerin açık.</Text>
         </Card>
-      ) : status.trialEligible ? (
-        <PurchaseSheet product="cita_plus_monthly" trial label="14 gün ücretsiz dene" onDone={done} />
       ) : (
         <PurchaseSheet product="cita_plus_monthly" label="Çita+'ya geç" onDone={done} />
       )}
       <Button kind="ghost" title="Şimdilik ücretsiz devam et" onPress={() => router.back()} />
-      <P muted>Ücretsiz özellikler (program, sohbet, deneme takibi, hedef, seri, rozetler, günde 3 foto) her zaman açık.</P>
+      <P muted>Ücretsiz pakette ilk haftalık program, toplam 3 soru çözümü ve 3 Çita mesajı var; deneme takibi, hedef, seri ve rozetler her zaman açık.</P>
     </Screen>
   );
 }

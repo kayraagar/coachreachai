@@ -23,7 +23,7 @@ export type Image = { base64: string; mediaType: "image/jpeg" | "image/png" | "i
 export type WebResult = { title: string; url: string };
 
 export interface AiProvider {
-  readonly name: "anthropic" | "test";
+  readonly name: "anthropic" | "gemini" | "test";
   chat(ctx: StudentContext, message: string): Promise<ChatReply>;
   photoHint(ctx: Pick<StudentContext, "track" | "focus">, image: Image): Promise<PhotoHint>;
   photoSolution(ctx: Pick<StudentContext, "track" | "focus">, image: Image | null, questionText: string): Promise<PhotoSolution>;

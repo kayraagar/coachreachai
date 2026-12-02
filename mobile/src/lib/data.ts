@@ -1,6 +1,6 @@
 /** Öğrencinin kendi kayıtları (RLS: yalnızca kendi satırları). */
 import { useCallback, useEffect, useState } from "react";
-import { addDays, istanbulDate, weekStart } from "@cita/core";
+import { addDays, generateSeasonPlan, istanbulDate, nextExamDate, seasonTasksBetween, suggestedWeeklyTarget, weekStart, type Level, type OnboardingProfile, type SeasonPlan } from "@cita/core";
 import { supabase } from "./supabase";
 
 export type PlanItem = {
@@ -84,4 +84,63 @@ export async function addStudyTime(minutes: number, date = istanbulDate()) {
   const user = (await supabase.auth.getUser()).data.user;
   const { error } = await supabase.from("study_time_entries").insert({ student_id: user?.id, entry_date: date, minutes, source: "manual" });
   if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------------------
+// Haftalık program: ücretsizde yalnızca ilk hafta; ücretli paketlerde her hafta
+// yeni program (sunucu cita_add_week ile doğrular, ücretsizi reddeder).
+// ---------------------------------------------------------------------------
+
+/** İlk programın başladığı gün (onboarding). Yoksa null. */
+export async function firstPlanDate(): Promise<string | null> {
+  const { data } = await supabase.from("plan_imports").select("start_date").order("created_at").limit(1).maybeSingle();
+  return (data as { start_date: string } | null)?.start_date ?? null;
+}
+
+/** Kayıtlı profilden program girdisi. */
+async function planProfile(): Promise<OnboardingProfile> {
+  const { data: p, error } = await supabase
+    .from("profiles")
+    .select("track, yks_field, yks_focus, goal_text, level, weak_subjects, availability")
+    .single();
+  if (error || !p) throw new Error("Profil okunamadı.");
+  return {
+    track: p.track,
+    field: p.yks_field,
+    focus: p.yks_focus,
+    goal: p.goal_text ?? "",
+    level: (p.level ?? "orta") as Level,
+    weakSubjects: p.weak_subjects ?? [],
+    availability: p.availability ?? [60, 60, 60, 60, 60, 120, 0],
+  };
+}
+
+export type PlanInputs = { profile: OnboardingProfile; season_start: string; exam_date: string };
+
+/** Tanışmada kaydedilen program girdileri (dönem planı için). */
+export async function loadPlanInputs(): Promise<PlanInputs | null> {
+  const { data } = await supabase.from("plan_inputs").select("profile, season_start, exam_date").maybeSingle();
+  return (data as PlanInputs | null) ?? null;
+}
+
+/** Sınava kadar dönem planı; girdiler yoksa profilden ve bir sonraki sınav gününden. */
+export async function loadSeason(): Promise<SeasonPlan> {
+  const inputs = await loadPlanInputs();
+  if (inputs) return generateSeasonPlan(inputs.profile, inputs.season_start, inputs.exam_date);
+  const profile = await planProfile();
+  const start = (await firstPlanDate()) ?? istanbulDate();
+  return generateSeasonPlan(profile, start, nextExamDate(profile.track, start));
+}
+
+export async function addWeek(start: string): Promise<{ status: string; task_count: number }> {
+  const season = await loadSeason();
+  const tasks = seasonTasksBetween(season, start, addDays(start, 6));
+  if (!tasks.length) throw new Error("Bu hafta sınav döneminin dışında.");
+  const { data, error } = await supabase.rpc("cita_add_week", {
+    p_start: start,
+    p_tasks: tasks.map((t) => ({ date: t.date, subject: t.subject, kind: t.kind, title: t.title, minutes: t.minutes })),
+    p_target_minutes: Math.max(30, suggestedWeeklyTarget(tasks.reduce((x, t) => x + t.minutes, 0))),
+  });
+  if (error) throw new Error(error.message.includes("free_week_only") ? "Ücretsiz pakette yalnızca ilk haftanın programı var." : "Program oluşturulamadı, tekrar dene.");
+  return data as { status: string; task_count: number };
 }
