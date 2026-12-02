@@ -10,7 +10,7 @@ import Constants from "expo-constants";
 import { TIER_LABEL } from "@cita/core";
 import { MascotAvatar } from "@/components/Mascot";
 import { Appear, Pop } from "@/components/motion";
-import { Button, Card, Row } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Row, type ConfirmRequest } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { openManageSubscriptions, restorePurchases } from "@/lib/billing";
 import { notify } from "@/lib/photoAsk";
@@ -73,29 +73,17 @@ export default function Profil() {
     setParentCode(data as { code: string; expires_at: string });
   };
 
-  const logout = () => {
-    const go = async () => {
-      await signOut();
-      router.replace("/hosgeldin");
-    };
-    if (Platform.OS === "web") {
-      // Web önizlemede Alert butonları yok; tarayıcı onayı kullanılır.
-      if (window.confirm("Hesabından çıkış yapılsın mı?")) void go();
-      return;
-    }
-    Alert.alert("Çıkış yap", "Hesabından çıkış yapılsın mı?", [
-      { text: "Vazgeç", style: "cancel" },
-      { text: "Çıkış yap", style: "destructive", onPress: () => void go() },
-    ]);
-  };
-
+  // Onaylar uygulama içi pencereyle (web'de confirm() engellenebiliyor); iOS/Android'de yerel uyarı.
+  const [ask, setAsk] = useState<ConfirmRequest | null>(null);
   const confirmBox = (title: string, msg: string, ok: string, fn: () => void) => {
-    if (Platform.OS === "web") {
-      if (window.confirm(`${title}\n\n${msg}`)) fn();
-      return;
-    }
+    if (Platform.OS === "web") return setAsk({ title, message: msg, ok, onConfirm: fn });
     Alert.alert(title, msg, [{ text: "Vazgeç", style: "cancel" }, { text: ok, style: "destructive", onPress: fn }]);
   };
+
+  const logout = () =>
+    confirmBox("Çıkış yap", "Hesabından çıkış yapılsın mı?", "Çıkış yap", () => {
+      void signOut().then(() => router.replace("/hosgeldin"));
+    });
 
   const toggleAi = () => {
     if (ai) {
@@ -210,6 +198,7 @@ export default function Profil() {
           Çita {Constants.expoConfig?.version ?? ""}
         </Text>
       </Appear>
+      <ConfirmDialog request={ask} onClose={() => setAsk(null)} />
     </ScrollView>
   );
 }

@@ -124,7 +124,7 @@ Demo hesap: <inceleme e-postası> / <şifre>   (Çita+ etkin, örnek program ve 
 **Kurulum:**
 - Sunucu ortamı:
   - `CITA_BILLING_PROVIDER=store`
-  - `APPLE_BUNDLE_ID=com.coachreachai.cita` (bundle ID değişirse güncelle)
+  - `APPLE_BUNDLE_ID=com.kayraagar.cita`
   - `APPLE_APP_ID=<App Store Connect'teki Apple ID, sayı>`: Production doğrulaması için. Yoksa yalnızca Sandbox kabul edilir.
 - App Store Connect → Uygulama → App Information → **App Store Server Notifications**:
   - Production URL: `https://<canlı-sunucu>/api/cita/billing/store/ios`
@@ -147,9 +147,16 @@ Demo hesap: <inceleme e-postası> / <şifre>   (Çita+ etkin, örnek program ve 
 Alternatif: 1.0'ı ücretsiz yayınla, Çita+ 1.1'de gelsin.
 
 ### B. Canlı altyapı
-- **Canlı veritabanı:** Şu anki "cita db" geliştirme projesi. Ya yeni bir canlı Supabase projesi aç (önerilen)
-  ve `supabase/dev-setup.sql`'i (schema + 001–020) çalıştır, ya da "cita db"yi test hesaplarından temizleyip canlı kullan.
-  En az bir yönetici: `update public.profiles set is_admin = true where email = '...';`
+- **Canlı veritabanı: "cita db" (`xdiuhwvwjsgiaiiuexae`), ücretsiz plan.** 2026-12-03'te canlıya hazırlandı:
+  test hesabı, sahipsiz 9 soru fotoğrafı ve 6 test mağazası kaydı silindi, `trial_days` 0 yapıldı. 001–020 ve
+  kaynak kataloğu (105) kurulu. Bundan sonra testler **yerelde** (Supabase CLI + Docker) yapılır, bu projede değil.
+  - Yönetici: kayraagar3@gmail.com (2026-12-03).
+  - Ücretsiz plan sınırları: 7 gün hareketsizlikte proje duraklar (inceleme öncesi kontrol et), 500 MB veritabanı,
+    1 GB depolama, otomatik yedek yok. Gelir başlayınca Pro'ya geç.
+  - Authentication → URL Configuration: Site URL ve `cita://` yönlendirmesi.
+  - E-posta doğrulaması **kapalı kalacak** (karar 2026-12-03; kayıt olan hemen girer). "Şifremi unuttum" e-postası için yine
+    SMTP gerekir: Supabase'in yerleşik e-postası yalnızca ekip üyelerine ve çok sınırlı gönderir; ücretsiz bir SMTP
+    (ör. Resend, Brevo) bağla. Doğrulamayı açmak istersen önce SMTP'yi bağla.
 - **Sunucu (Vercel):** Next uygulamasını yayınla; ortam değişkenleri:
   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
   `CITA_AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` (Claude konsolunda "Başka bir yerde" → anahtar),
@@ -157,13 +164,13 @@ Alternatif: 1.0'ı ücretsiz yayınla, Çita+ 1.1'de gelsin.
   `NEXT_PUBLIC_SITE_URL`.
 - **Mobil ortam (EAS):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL`
   (canlı sunucu adresi).
-- **E-posta:** Supabase Auth için kendi gönderici adresin (SMTP) ve Türkçe doğrulama e-postası şablonu.
+- **E-posta:** Türkçe doğrulama e-postası şablonu (SMTP yukarıda).
 
 ### C. Apple tarafı (yalnızca sen yapabilirsin)
 1. App Store Connect → Agreements, Tax, and Banking: **Paid Applications** sözleşmesi, banka hesabı, vergi formu
    (Türkiye'de bireysel geliştirici: W-8BEN).
-2. Bundle ID: `com.coachreachai.cita`. İlk yüklemeden sonra değişmez; Çita'yı ayrı marka olarak düşünüyorsan
-   (örn. `com.kayraagar.cita`) **ilk derlemeden önce** söyle, değiştireyim.
+2. Bundle ID: `com.kayraagar.cita` (karar verildi; ilk yüklemeden sonra değişmez). Developer → Identifiers'da
+   bu kimlikle App ID oluştur, **In-App Purchase** yeteneği açık olsun.
 3. Uygulama kaydı + abonelik ürünü (yukarıdaki tablo) + görseller (`docs/brand/app-store`, 1320×2868).
 4. Expo hesabı: `npx eas login`, ardından `npx eas build -p ios --profile production` ve `npx eas submit -p ios`
    (Apple girişini ve iki adımlı doğrulamayı sen yaparsın).

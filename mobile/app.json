@@ -14,7 +14,7 @@
       "backgroundColor": "#0A1224"
     },
     "ios": {
-      "bundleIdentifier": "com.coachreachai.cita",
+      "bundleIdentifier": "com.kayraagar.cita",
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Çözemediğin sorunun fotoğrafını çekip Çita'ya göstermek için kamerayı kullanıyoruz.",
@@ -36,7 +36,7 @@
       }
     },
     "android": {
-      "package": "com.coachreachai.cita",
+      "package": "com.kayraagar.cita",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A1224"

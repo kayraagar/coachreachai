@@ -18,7 +18,7 @@ import { appleSubscriptionState, STORE_PRODUCTS, type AppleRenewal } from "@cita
 import { APPLE_ROOT_CA_G3_B64 } from "./certs/appleRoot";
 import { HttpError, serviceClient } from "./server";
 
-const BUNDLE_ID = process.env.APPLE_BUNDLE_ID || "com.coachreachai.cita";
+const BUNDLE_ID = process.env.APPLE_BUNDLE_ID || "com.kayraagar.cita";
 const APP_ID = process.env.APPLE_APP_ID ? Number(process.env.APPLE_APP_ID) : undefined;
 
 let roots: Buffer[] | null = null;

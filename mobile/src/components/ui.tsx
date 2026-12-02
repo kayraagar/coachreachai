@@ -9,7 +9,7 @@
  */
 import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -449,5 +449,27 @@ export function Disclosure({
         </Appear>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Uygulama içi onay penceresi. Web önizlemede tarayıcının confirm() penceresi
+ * engellenebildiği için (ör. gömülü tarayıcı) onaylar bununla gösterilir.
+ */
+export type ConfirmRequest = { title: string; message: string; ok: string; onConfirm: () => void };
+export function ConfirmDialog({ request, onClose }: { request: ConfirmRequest | null; onClose: () => void }) {
+  return (
+    <Modal visible={!!request} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(4,8,20,0.72)", justifyContent: "center", padding: space(5) }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: "#132042", borderRadius: radius.lg, padding: space(5), borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }}>
+          <Text style={type.h3}>{request?.title}</Text>
+          <Text style={[type.body, { marginTop: space(2), color: colors.muted }]}>{request?.message}</Text>
+          <View style={{ marginTop: space(4), gap: space(2) }}>
+            <Button kind="danger" title={request?.ok ?? "Tamam"} onPress={() => { const fn = request?.onConfirm; onClose(); fn?.(); }} />
+            <Button kind="ghost" title="Vazgeç" onPress={onClose} />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
