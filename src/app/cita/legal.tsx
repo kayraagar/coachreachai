@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 /** Metin sürümü: değişince uygulama kullanıcıdan yeniden onay ister (mobile/src/lib/consent.ts ile aynı). */
 export const LEGAL_VERSION = "2026-11-27";
 export const CONTROLLER = "Kayra Ağar";
-export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CITA_CONTACT_EMAIL || "";
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CITA_CONTACT_EMAIL || "kayraagar3@gmail.com";
 export const CONTACT_ADDRESS = process.env.NEXT_PUBLIC_CITA_CONTACT_ADDRESS || "";
 
 export function Contact() {

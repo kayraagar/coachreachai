@@ -26,7 +26,7 @@ yayından önce kalan adımları içerir. Durum: 2026-11-27.
 | Sürüm | 1.0.0 (build 1), `eas.json` hazır |
 
 Yasal sayfalar (oturum gerektirmez): `/cita/gizlilik`, `/cita/kvkk`, `/cita/kosullar`, `/cita/destek`.
-İletişim bilgisi ortam değişkenlerinden gelir: `NEXT_PUBLIC_CITA_CONTACT_EMAIL`, `NEXT_PUBLIC_CITA_CONTACT_ADDRESS`
+İletişim e-postası: kayraagar3@gmail.com (kodda varsayılan; `NEXT_PUBLIC_CITA_CONTACT_EMAIL` ile değiştirilebilir). Yazışma adresi: `NEXT_PUBLIC_CITA_CONTACT_ADDRESS` (henüz boş).
 (boşsa sayfada "yayından önce doldurulacak" yazar).
 
 ---
