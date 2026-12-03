@@ -157,6 +157,11 @@ Alternatif: 1.0'ı ücretsiz yayınla, Çita+ 1.1'de gelsin.
   - E-posta doğrulaması **kapalı kalacak** (karar 2026-12-03; kayıt olan hemen girer). "Şifremi unuttum" e-postası için yine
     SMTP gerekir: Supabase'in yerleşik e-postası yalnızca ekip üyelerine ve çok sınırlı gönderir; ücretsiz bir SMTP
     (ör. Resend, Brevo) bağla. Doğrulamayı açmak istersen önce SMTP'yi bağla.
+- **Canlı sunucu: https://cita-kappa.vercel.app** (Vercel projesi `cita`, Production Branch `cita/mvp`, 2026-12-04).
+  Yasal sayfalar 200, API oturum ister, canlı Claude anahtarıyla sohbet test edildi.
+  - Apple bildirim adresi: `https://cita-kappa.vercel.app/api/cita/billing/store/ios`
+  - Destek URL'si: `https://cita-kappa.vercel.app/cita/destek`, Gizlilik URL'si: `https://cita-kappa.vercel.app/cita/gizlilik`
+  - Mobil derlemeler (`eas.json`, tüm profiller) bu adrese ve "cita db"ye bağlı.
 - **Sunucu (Vercel):** Next uygulamasını yayınla; ortam değişkenleri:
   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
   `CITA_AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` (Claude konsolunda "Başka bir yerde" → anahtar),

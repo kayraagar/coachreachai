@@ -1,13 +1,42 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": { "distribution": "internal", "env": { "EXPO_PUBLIC_ENV": "preview" } },
-    "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_ENV": "production" } }
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xdiuhwvwjsgiaiiuexae.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_YpQXa6R_0HIR1hX872s1Qg_sutATHjg",
+        "EXPO_PUBLIC_API_URL": "https://cita-kappa.vercel.app"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_ENV": "preview",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xdiuhwvwjsgiaiiuexae.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_YpQXa6R_0HIR1hX872s1Qg_sutATHjg",
+        "EXPO_PUBLIC_API_URL": "https://cita-kappa.vercel.app"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_ENV": "production",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xdiuhwvwjsgiaiiuexae.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_YpQXa6R_0HIR1hX872s1Qg_sutATHjg",
+        "EXPO_PUBLIC_API_URL": "https://cita-kappa.vercel.app"
+      }
+    }
   },
   "submit": {
     "production": {
-      "ios": { "ascAppId": "APP_STORE_CONNECT_UYGULAMA_KIMLIGI" }
+      "ios": {
+        "ascAppId": "APP_STORE_CONNECT_UYGULAMA_KIMLIGI"
+      }
     }
   }
 }
