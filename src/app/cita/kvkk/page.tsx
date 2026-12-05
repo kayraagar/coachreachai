@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Address, Contact, CONTROLLER, LegalPage } from "../legal";
+import { Address, Contact, CONTACT_ADDRESS, CONTROLLER, LegalPage } from "../legal";
 
 export const metadata: Metadata = { title: { absolute: "Çita · KVKK Aydınlatma Metni" }, robots: { index: true, follow: true } };
 
@@ -15,7 +15,7 @@ export default function Kvkk() {
       <h2>1. Veri sorumlusu</h2>
       <p>
         Veri sorumlusu: <strong>{CONTROLLER}</strong> (gerçek kişi; Çita&apos;nın geliştiricisi ve App Store / Google Play yayıncısı).
-        İletişim: <Contact />. Yazışma adresi: <Address />.
+        İletişim ve yazışma adresi: <Contact />.{CONTACT_ADDRESS ? <> Posta adresi: <Address />.</> : null}
       </p>
 
       <h2>2. İşlenen kişisel veriler</h2>
@@ -89,7 +89,7 @@ export default function Kvkk() {
         <li>kanuna aykırı işleme sebebiyle zarara uğrarsan zararın giderilmesini talep etme</li>
       </ul>
       <p>
-        haklarına sahipsin. Başvurunu <Contact /> adresine e-posta ile ya da <Address /> adresine yazılı olarak iletebilirsin. Başvurular en geç
+        haklarına sahipsin. Başvurunu <Contact /> adresine e-posta ile{CONTACT_ADDRESS ? <> ya da <Address /> adresine yazılı olarak</> : null} iletebilirsin. Başvurular en geç
         30 gün içinde ücretsiz sonuçlandırılır. Hesabını ve verilerini uygulama içinden de doğrudan silebilirsin.
       </p>
     </LegalPage>
