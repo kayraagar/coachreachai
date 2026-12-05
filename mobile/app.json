@@ -8,11 +8,6 @@
     "userInterfaceStyle": "dark",
     "icon": "./assets/icon.png",
     "backgroundColor": "#0A1224",
-    "splash": {
-      "image": "./assets/cita/full-selam.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A1224"
-    },
     "ios": {
       "bundleIdentifier": "com.kayraagar.cita",
       "supportsTablet": false,
@@ -42,7 +37,8 @@
         "backgroundColor": "#0A1224"
       },
       "permissions": [
-        "CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "versionCode": 1
     },
@@ -57,13 +53,33 @@
       ],
       "expo-web-browser",
       "expo-font",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/cita/full-selam.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0A1224",
+          "imageWidth": 220
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
     },
     "web": {
       "favicon": "./assets/cita/avatar.png"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d62e9376-355e-4dc3-836d-2884e514e95f"
+      }
+    },
+    "owner": "kayraagar"
   }
 }
