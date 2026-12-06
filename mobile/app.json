@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Çita",
+    "name": "Cita",
     "slug": "cita",
     "scheme": "cita",
     "version": "1.0.0",
@@ -12,11 +12,11 @@
       "bundleIdentifier": "com.kayraagar.cita",
       "supportsTablet": false,
       "infoPlist": {
+        "CFBundleDisplayName": "Çita",
         "NSCameraUsageDescription": "Çözemediğin sorunun fotoğrafını çekip Çita'ya göstermek için kamerayı kullanıyoruz.",
         "NSPhotoLibraryUsageDescription": "Galerideki soru fotoğrafını Çita'ya göndermek için fotoğraflarına erişiyoruz.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "1",
       "privacyManifests": {
         "NSPrivacyTracking": false,
         "NSPrivacyTrackingDomains": [],
