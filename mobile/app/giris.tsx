@@ -4,7 +4,7 @@ import { Alert } from "react-native";
 import { Mascot } from "@/components/Mascot";
 import { Button, ErrorText, Field, H1, P, Screen } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { importPendingDraft } from "@/lib/afterAuth";
+import { importPendingDraft, routeAfterImport } from "@/lib/afterAuth";
 import { useAuth } from "@/lib/auth";
 
 export default function Giris() {
@@ -21,16 +21,18 @@ export default function Giris() {
       const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (err || !data.session) return setError("E-posta veya şifre hatalı.");
       const { data: prof } = await supabase.from("profiles").select("role").eq("id", data.session.user.id).maybeSingle();
+      let next: string = "/";
       if (prof?.role === "student") {
         try {
-          const { message } = await importPendingDraft();
+          const { result, message } = await importPendingDraft();
+          next = routeAfterImport(result);
           if (message) Alert.alert("Çita", message);
         } catch {
           Alert.alert("Çita", "Programın şu an aktarılamadı; cihazında duruyor ve bir sonraki açılışta tekrar denenecek.");
         }
       }
       await refresh();
-      router.replace("/");
+      router.replace(next as "/");
     } finally {
       setBusy(false);
     }

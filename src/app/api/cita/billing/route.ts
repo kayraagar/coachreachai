@@ -12,7 +12,7 @@ import { errorResponse, HttpError, json, readJson, requireUser } from "@/lib/cit
 
 async function status(db: SupabaseClient, studentId: string) {
   const [subs, trial, tier, coach] = await Promise.all([
-    db.from("subscriptions").select("id, tier, status, expires_at, will_renew, is_trial, provider, payer_id").eq("student_id", studentId),
+    db.from("subscriptions").select("id, tier, product_id, status, expires_at, will_renew, is_trial, provider, payer_id").eq("student_id", studentId),
     db.from("trial_usage").select("student_id").eq("student_id", studentId).maybeSingle(),
     db.rpc("cita_effective_tier", { p_student: studentId }),
     db.from("coach_assignment_requests").select("status, assigned_at").eq("student_id", studentId).maybeSingle(),
@@ -58,12 +58,14 @@ export async function POST(req: Request) {
     });
     if (error) throw new HttpError(403, "not_allowed", "Bu öğrenci için satın alma başlatamazsın.");
     const upgradeFrom = st.tier === "plus" && PRODUCTS[product].tier === "bire_bir" ? "Çita+" : null;
+    const renewingPlus = (st.subscriptions as { tier: string; will_renew: boolean; expires_at: string }[])
+      .some((s) => s.tier === "plus" && s.will_renew && Date.parse(s.expires_at) > Date.now());
     return json({
       intentId: intent.id,
       provider,
       product,
       displayPrice: provider === "test" ? TEST_PRICES[product] : null,
-      terms: purchaseTerms(product, { trial: Boolean(b.trial), upgradeFrom }),
+      terms: purchaseTerms(product, { trial: Boolean(b.trial), upgradeFrom, renewingPlus }),
       manageUrl: { ios: "https://apps.apple.com/account/subscriptions", android: "https://play.google.com/store/account/subscriptions" },
     });
   } catch (e) {

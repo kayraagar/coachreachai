@@ -7,3 +7,4 @@ export * from "./entitlements.ts";
 export * from "./proposals.ts";
 export * from "./learning.ts";
 export * from "./appstore.ts";
+export * from "./googleplay.ts";

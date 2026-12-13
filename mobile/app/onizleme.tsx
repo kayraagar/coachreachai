@@ -10,10 +10,10 @@ import { applyPlanEdits, parsePlanEdit, planSummary, subjectPool, validateProfil
 import { Mascot } from "@/components/Mascot";
 import { PlanWeekView } from "@/components/PlanWeekView";
 import { Button, Card, Field, H1, Loading, P, Row, Screen } from "@/components/ui";
-import { draftPlan, loadDraft, saveDraft, type Draft } from "@/lib/draft";
+import { draftPlan, draftSeason, loadDraft, saveDraft, type Draft } from "@/lib/draft";
 import { colors, space, type } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
-import { importPendingDraft } from "@/lib/afterAuth";
+import { importPendingDraft, routeAfterImport } from "@/lib/afterAuth";
 
 export default function Onizleme() {
   const { session } = useAuth();
@@ -26,6 +26,7 @@ export default function Onizleme() {
   }, []);
 
   const plan = useMemo(() => (draft ? draftPlan(draft) : null), [draft]);
+  const season = useMemo(() => (draft ? draftSeason(draft) : null), [draft]);
   if (!draft || !plan) return <Loading />;
   const sum = planSummary(plan);
 
@@ -78,13 +79,23 @@ export default function Onizleme() {
         ) : null}
       </Card>
 
+      {season && season.weeks.length > 1 ? (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+          <Text style={{ fontSize: 22 }}>🗓️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={type.h3}>Bu ilk haftan. Sınava {season.weeks.length} hafta var.</Text>
+            <Text style={type.small}>Kalan haftalar Çita+ ile her hafta otomatik hazırlanır. Kaydettikten sonra seçenekleri göstereceğim; ilk hafta ücretsiz.</Text>
+          </View>
+        </Card>
+      ) : null}
+
       <Button
         title="Programı Kaydet ve Başla"
         onPress={async () => {
           if (!session) return router.push("/kayit");
-          const { message } = await importPendingDraft();
+          const { result, message } = await importPendingDraft();
           if (message) Alert.alert("Çita", message);
-          router.replace("/");
+          router.replace(routeAfterImport(result));
         }}
       />
       {!session && <Button kind="ghost" title="Hesabım var, giriş yap" onPress={() => router.push("/giris")} />}

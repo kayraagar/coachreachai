@@ -193,3 +193,22 @@ Alternatif: 1.0'ı ücretsiz yayınla, Çita+ 1.1'de gelsin.
 
 ### E. Sonra (Google Play)
 Play Console hesabı, Play Billing entegrasyonu, Data safety formu, 18 yaş altı için Families politikası değerlendirmesi.
+
+## Sınava kadar Çita+ (tek ödeme) — App Store Connect kurulumu (12 Ara 2026)
+
+Kod hazır (`cita_plus_sinav`, bkz. `packages/cita-core/src/entitlements.ts`). Yayına almak için:
+
+1. **Uygulama İçi Satın Almalar → + → Yenilenmeyen Abonelik (Non-Renewing Subscription).**
+   Referans adı: `Sınava kadar Çita+`, Ürün kimliği: **`cita_plus_sinav`** (birebir aynı olmalı).
+2. **Fiyat (Türkiye):** 1.999,99 TL. Ardından **planlı fiyat değişiklikleri** ekle (kodla aynı takvim):
+   1 Şub 2027 → 1.399,99 · 15 Mar 2027 → 999,99 · 15 Nis 2027 → 799,99 · 1 May 2027 → 599,99.
+   15 Mayıs 2027'de ürünü satıştan kaldır (kod da o tarihten sonra seçeneği göstermez).
+   Not: Apple'ın TL fiyat noktalarında bu tutarlar yoksa en yakın noktayı seç ve `EXAM_PASS_PRICES`'ı ona göre güncelle.
+3. **Yerelleştirme (tr):** Görünen ad `Sınava kadar Çita+`; açıklama: `Haziran 2027 sınavlarına kadar tüm Çita+ özellikleri. Tek ödeme, yenilenmez.`
+4. **İnceleme ekran görüntüsü:** Paketler ekranında iki seçeneğin göründüğü ekran.
+5. **İnceleme notu:** "Yenilenmeyen abonelik; erişim 30 Haziran 2027'de biter. Satın alma hesaba bağlıdır ve
+   aynı Çita hesabıyla tüm cihazlarda açılır; 'Satın alımları geri yükle' de çalışır."
+6. Ürünü **yeni uygulama sürümüyle birlikte** incelemeye gönder (ilk uygulama içi ürün sürümle gönderilir).
+
+İlk program teklifi: taslak hesaba ilk aktarıldığında `app/teklif.tsx` bir kez açılır (sınava kadar seçili gelir,
+"Şimdilik ücretsiz devam et" her zaman var). Deneme süresi kapalı kalır (`TRIAL_DAYS = 0`).

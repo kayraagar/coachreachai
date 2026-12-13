@@ -5,6 +5,8 @@
  * (JWSRenewalInfo) alanlarının sade hâlidir. Tarihler milisaniye (Apple biçimi).
  */
 
+import { EXAM_PASS_ENDS_AT, EXAM_PASS_PRODUCT } from "./entitlements.ts";
+
 export type AppleTx = {
   productId: string;
   originalTransactionId: string;
@@ -32,6 +34,14 @@ export type SubState = {
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
+ * Yenilenmeyen (non-renewing) ürünler ve erişim bitişleri. Apple bu ürünlerde expiresDate
+ * göndermez; bitişi uygulama belirler. "Sınava kadar Çita+" bu sezonun sınavlarına kadar açık.
+ */
+export const NON_RENEWING_ENDS: Record<string, string> = {
+  [EXAM_PASS_PRODUCT]: EXAM_PASS_ENDS_AT,
+};
+
+/**
  * Durum kuralları:
  * - İade/iptal edilmiş (revocationDate) → refunded, yenileme yok.
  * - Fatura sorunu, ek süre içinde → grace (erişim sürer); ek süresiz yeniden deneme → billing_retry (erişim yok).
@@ -39,6 +49,12 @@ const iso = (ms: number) => new Date(ms).toISOString();
  * - Süresi dolmuş → expired.
  */
 export function appleSubscriptionState(tx: AppleTx, renewal: AppleRenewal | null, now: number): SubState {
+  const fixedEnd = NON_RENEWING_ENDS[tx.productId];
+  if (fixedEnd) {
+    const end = Date.parse(fixedEnd);
+    if (tx.revocationDate) return { status: "refunded", expiresAt: iso(Math.min(end, tx.revocationDate)), willRenew: false, graceExpiresAt: null };
+    return { status: end > now ? "active" : "expired", expiresAt: iso(end), willRenew: false, graceExpiresAt: null };
+  }
   const expires = tx.expiresDate ?? now;
   const autoRenew = renewal?.autoRenewStatus == null ? true : renewal.autoRenewStatus === 1;
   if (tx.revocationDate) return { status: "refunded", expiresAt: iso(Math.min(expires, tx.revocationDate)), willRenew: false, graceExpiresAt: null };
@@ -53,5 +69,6 @@ export function appleSubscriptionState(tx: AppleTx, renewal: AppleRenewal | null
 /** Uygulamada tanımlı abonelik ürünleri (App Store Connect ürün kimlikleriyle aynı). */
 export const STORE_PRODUCTS: Record<string, "plus" | "bire_bir"> = {
   cita_plus_monthly: "plus",
+  [EXAM_PASS_PRODUCT]: "plus",
   cita_birebir_monthly: "bire_bir",
 };

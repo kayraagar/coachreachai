@@ -7,7 +7,7 @@ import { Text } from "react-native";
 import { router } from "expo-router";
 import type { AnalysisPreview } from "@cita/core";
 import { Mascot } from "@/components/Mascot";
-import { PurchaseSheet } from "@/components/PurchaseSheet";
+import { PlusOffer } from "@/components/PlusOffer";
 import { Button, Card, H1, H2, Loading, P, Row, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -55,7 +55,7 @@ export default function Plus() {
           <Text style={[type.body, { color: colors.success }]}>Çita+ özelliklerin açık.</Text>
         </Card>
       ) : (
-        <PurchaseSheet product="cita_plus_monthly" label="Çita+'ya geç" onDone={done} />
+        <PlusOffer onDone={done} />
       )}
       <Button kind="ghost" title="Şimdilik ücretsiz devam et" onPress={() => router.back()} />
       <P muted>Ücretsiz pakette ilk haftalık program, toplam 3 soru çözümü ve 3 Çita mesajı var; deneme takibi, hedef, seri ve rozetler her zaman açık.</P>

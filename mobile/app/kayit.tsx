@@ -7,7 +7,7 @@ import { openLegal, recordConsent, rememberTermsAccepted } from "@/lib/consent";
 import { colors, fonts, type } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { loadDraft, type Draft } from "@/lib/draft";
-import { importPendingDraft } from "@/lib/afterAuth";
+import { importPendingDraft, routeAfterImport } from "@/lib/afterAuth";
 import { useAuth } from "@/lib/auth";
 
 export default function Kayit() {
@@ -62,10 +62,10 @@ export default function Kayit() {
         return;
       }
       await recordConsent("terms").catch(() => rememberTermsAccepted());
-      const { message } = await importPendingDraft();
+      const { result, message } = await importPendingDraft();
       await refresh();
       if (message) Alert.alert("Çita", message);
-      router.replace("/");
+      router.replace(routeAfterImport(result));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kayıt tamamlanamadı. Taslağın cihazında duruyor; tekrar deneyebilirsin.");
     } finally {

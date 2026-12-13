@@ -5,6 +5,9 @@ import { flushPendingTerms } from "./consent";
  * Giriş/kayıt sonrası: cihazdaki taslak varsa hesaba aktar.
  * Ağ hatasında taslak cihazda kalır ve aynı requestId ile tekrar denenir.
  */
+/** Taslak hesaba ilk kez aktarıldıysa (ilk program yeni kaydedildi) Çita+ teklifine, yoksa ana sayfaya. */
+export const routeAfterImport = (result: ImportResult | null) => (result?.status === "imported" ? "/teklif" : "/");
+
 export async function importPendingDraft(): Promise<{ result: ImportResult | null; message: string | null }> {
   await flushPendingTerms().catch(() => undefined); // kayıtta onaylanan koşullar (e-posta doğrulaması sonrası)
   const draft = await loadDraft();

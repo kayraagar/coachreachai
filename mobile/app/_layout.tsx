@@ -51,6 +51,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="plus" options={{ title: "Çita+", animation: "slide_from_bottom" }} />
           <Stack.Screen name="uyelik" options={{ title: "Paketler", animation: "slide_from_bottom" }} />
+          <Stack.Screen name="teklif" options={{ title: "Çita+", headerBackVisible: false, gestureEnabled: false }} />
           <Stack.Screen name="bire-bir-talep" options={{ title: "Çita Bire Bir" }} />
           <Stack.Screen name="birebir" options={{ title: "Bire Bir paketim" }} />
           <Stack.Screen name="donem" options={{ title: "Sınava kadar planın" }} />

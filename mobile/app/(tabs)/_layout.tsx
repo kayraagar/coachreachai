@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, router, Tabs } from "expo-router";
 import { Alert } from "react-native";
 import { TabBar } from "@/components/TabBar";
 import { Loading } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { importPendingDraft } from "@/lib/afterAuth";
+import { importPendingDraft, routeAfterImport } from "@/lib/afterAuth";
 import { colors, fonts } from "@/lib/theme";
 
 export default function TabsLayout() {
@@ -14,7 +14,11 @@ export default function TabsLayout() {
   useEffect(() => {
     if (profile?.role !== "student") return;
     importPendingDraft()
-      .then(({ message }) => message && Alert.alert("Çita", message))
+      .then(({ result, message }) => {
+        if (message) Alert.alert("Çita", message);
+        // E-posta doğrulamasından sonra ilk kez aktarıldıysa: ilk program teklifi.
+        if (routeAfterImport(result) === "/teklif") router.push("/teklif");
+      })
       .catch(() => undefined);
   }, [profile?.role]);
 

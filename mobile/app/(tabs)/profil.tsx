@@ -98,7 +98,7 @@ export default function Profil() {
   const deleteAccount = () =>
     confirmBox(
       "Hesabını kalıcı olarak sil",
-      "Hesabın, programın, sohbetlerin ve soru fotoğrafların kalıcı olarak silinir; geri alınamaz. App Store aboneliğin varsa önce Apple hesabından iptal et, silme aboneliği durdurmaz.",
+      `Hesabın, programın, sohbetlerin ve soru fotoğrafların kalıcı olarak silinir; geri alınamaz. ${Platform.OS === "android" ? "Google Play aboneliğin varsa önce Google Play'den" : "App Store aboneliğin varsa önce Apple hesabından"} iptal et, silme aboneliği durdurmaz.`,
       "Hesabımı sil",
       async () => {
         setDeleting(true);
@@ -157,7 +157,7 @@ export default function Profil() {
             <LinkRow icon="📨" title="Koçluk talebin" sub={REQ_LABEL[req.status] ?? req.status} onPress={() => router.push("/bire-bir-talep")} tone={colors.violet} />
           ) : null}
           <LinkRow icon="📊" title="Gelişimim" sub="Seri, rozetler, denemeler" onPress={() => router.push("/gelisim")} />
-          <LinkRow icon="🧾" title="Aboneliği yönet" sub="Apple Kimliği → Abonelikler" onPress={() => openManageSubscriptions()} />
+          <LinkRow icon="🧾" title="Aboneliği yönet" sub={Platform.OS === "android" ? "Google Play → Abonelikler" : "Apple Kimliği → Abonelikler"} onPress={() => openManageSubscriptions()} />
           <LinkRow icon="↺" title="Satın alımları geri yükle" onPress={() => void restorePurchases().then(async (m) => { notify(m); await refresh(); }).catch(() => notify("Geri yükleme tamamlanamadı."))} />
         </Card>
       </Appear>

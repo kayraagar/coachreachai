@@ -42,6 +42,51 @@ export const DEFAULT_CHAT_LIMITS: Record<Tier, number> = { free: 3, plus: 30, bi
  */
 export const PLUS_MONTHLY_PRICE_TL = "499,99";
 
+/**
+ * "Sınava kadar Çita+": tek ödeme, otomatik yenilenmez (App Store: non-renewing subscription,
+ * ürün kimliği `cita_plus_sinav`). Erişim bu dönemin sınavları (YKS ve LGS, Haziran 2027) bitene kadar sürer.
+ * Sezon değişince EXAM_PASS_ENDS_AT ve fiyat takvimi yeni sezona göre güncellenir.
+ */
+export const EXAM_PASS_PRODUCT = "cita_plus_sinav";
+export const EXAM_PASS_ENDS_AT = "2027-06-30T23:59:59+03:00";
+export const EXAM_PASS_ENDS_LABEL = "30 Haziran 2027";
+
+/**
+ * Sınava kalan süre kısaldıkça fiyat düşer; App Store Connect'te aynı tarihlere planlı fiyat
+ * değişikliği girilir (gösterim içindir, satın almada mağaza fiyatı esastır).
+ * Kural: kalan ayların aylık toplamına göre basamağın ilk günü ~%40, son günü en az ~%20 avantaj.
+ *   1 Ara (~7 ay, aylıkla ~3.500 TL)  → 1.999,99
+ *   1 Şub (~5 ay, ~2.500 TL)          → 1.399,99
+ *   15 Mar (~3,5 ay, ~1.750 TL)       → 999,99
+ *   15 Nis (~2,5 ay, ~1.250 TL)       → 799,99
+ *   1 May (~2 ay, ~1.000 TL)          → 599,99
+ *   15 Mayıs'tan sonra satılmaz (aylık Çita+ kalır).
+ */
+export const EXAM_PASS_PRICES: { from: string; tl: string; value: number }[] = [
+  { from: "2026-12-01", tl: "1.999,99", value: 1999.99 },
+  { from: "2027-02-01", tl: "1.399,99", value: 1399.99 },
+  { from: "2027-03-15", tl: "999,99", value: 999.99 },
+  { from: "2027-04-15", tl: "799,99", value: 799.99 },
+  { from: "2027-05-01", tl: "599,99", value: 599.99 },
+];
+export const EXAM_PASS_SALE_ENDS = "2027-05-15";
+
+/** Bugünün (İstanbul tarihi, YYYY-AA-GG) "sınava kadar" fiyatı; satışta değilse null. */
+export function examPassPrice(today: string): { tl: string; value: number; monthsLeft: number; monthlyEquivalent: number; savingPct: number } | null {
+  if (today >= EXAM_PASS_SALE_ENDS) return null;
+  const tier = [...EXAM_PASS_PRICES].reverse().find((p) => today >= p.from) ?? EXAM_PASS_PRICES[0];
+  const days = (Date.parse(EXAM_PASS_ENDS_AT) - Date.parse(`${today}T12:00:00+03:00`)) / 86_400_000;
+  const monthsLeft = Math.max(1, Math.round((days / 30.44) * 2) / 2); // yarım ay hassasiyetinde
+  const monthly = Number(PLUS_MONTHLY_PRICE_TL.replace(".", "").replace(",", "."));
+  return {
+    tl: tier.tl,
+    value: tier.value,
+    monthsLeft,
+    monthlyEquivalent: Math.round(tier.value / monthsLeft),
+    savingPct: Math.max(0, Math.round((1 - tier.value / (monthly * monthsLeft)) * 100)),
+  };
+}
+
 /** Ücretsiz pakette yalnızca ilk hafta programı. */
 export const FREE_PLAN_WEEKS = 1;
 /** Ücretsiz haklar toplam mı (true) yoksa günlük mü yenilenir. */

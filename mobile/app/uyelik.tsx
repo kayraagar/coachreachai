@@ -8,15 +8,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { DEFAULT_CHAT_LIMITS, DEFAULT_PHOTO_LIMITS, PLUS_MONTHLY_PRICE_TL, TIER_LABEL, type Tier } from "@cita/core";
+import { DEFAULT_CHAT_LIMITS, DEFAULT_PHOTO_LIMITS, EXAM_PASS_ENDS_LABEL, EXAM_PASS_PRODUCT, PLUS_MONTHLY_PRICE_TL, TIER_LABEL, type Tier } from "@cita/core";
 import { Mascot } from "@/components/Mascot";
 import { Appear } from "@/components/motion";
-import { PurchaseSheet } from "@/components/PurchaseSheet";
+import { PlusOffer } from "@/components/PlusOffer";
 import { Button, Card, P, Row, Screen } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { billingStatus, restorePurchases, type BillingStatus } from "@/lib/billing";
 import { notify } from "@/lib/photoAsk";
-import { openLegal } from "@/lib/consent";
 import { colors, fonts, glow, radius, space, type } from "@/lib/theme";
 
 type Cell = boolean | string;
@@ -121,6 +120,7 @@ export default function Uyelik() {
     await refresh();
     await load();
   };
+  const examPass = status?.subscriptions.some((s) => s.product_id === EXAM_PASS_PRODUCT && Date.parse(s.expires_at) > Date.now()) ?? false;
 
   return (
     <Screen>
@@ -137,8 +137,7 @@ export default function Uyelik() {
       <PlanCard
         title="Çita+"
         tag="YAPAY ZEKÂ · HEMEN BAŞLA"
-        price={`${PLUS_MONTHLY_PRICE_TL} TL`}
-        priceNote="Aylık otomatik yenilenir, istediğin zaman iptal edebilirsin"
+        priceNote={`Sınava kadar tek ödeme ya da aylık ${PLUS_MONTHLY_PRICE_TL} TL`}
         tone={colors.orangeSoft}
         gradient={[colors.orangeHi, colors.orange, "rgba(255,122,26,0.2)"]}
         pose="fikir"
@@ -150,22 +149,16 @@ export default function Uyelik() {
         ]}
       >
         {tier === "free" ? (
-          <PurchaseSheet product="cita_plus_monthly" label="Çita+'ya geç" onDone={done} />
+          <PlusOffer
+            onDone={done}
+            onRestore={() => void restorePurchases().then(async (m) => { notify(m); await load(); await refresh(); }).catch(() => notify("Geri yükleme tamamlanamadı."))}
+          />
         ) : (
-          <Text style={[type.body, { color: colors.success, fontFamily: fonts.semibold }]}>✓ Çita+ özelliklerin açık</Text>
+          <View style={{ gap: space(1) }}>
+            <Text style={[type.body, { color: colors.success, fontFamily: fonts.semibold }]}>✓ Çita+ özelliklerin açık</Text>
+            {examPass ? <Text style={type.small}>Sınava kadar Çita+ · {EXAM_PASS_ENDS_LABEL}'ye kadar geçerli, yenilenmez.</Text> : null}
+          </View>
         )}
-        {/* App Store 3.1.2: abonelik adı, süresi, fiyatı, otomatik yenileme ve koşul/gizlilik bağlantıları */}
-        <Text style={[type.small, { marginTop: space(1), textAlign: "center" }]}>
-          Çita+ aylık abonelik · {PLUS_MONTHLY_PRICE_TL} TL / ay. Ödeme onayla Apple hesabından alınır. Abonelik, dönem bitiminden en az 24 saat önce
-          iptal edilmezse otomatik yenilenir; Ayarlar → Apple Kimliği → Abonelikler'den yönetebilir ve iptal edebilirsin.
-        </Text>
-        <Row style={{ justifyContent: "center", marginTop: space(1) }}>
-          <Text onPress={() => void openLegal("kosullar")} style={{ color: colors.orangeSoft, fontFamily: fonts.semibold, fontSize: 12 }}>Kullanım Koşulları (EULA)</Text>
-          <Text style={[type.small, { fontSize: 12 }]}>·</Text>
-          <Text onPress={() => void openLegal("gizlilik")} style={{ color: colors.orangeSoft, fontFamily: fonts.semibold, fontSize: 12 }}>Gizlilik Politikası</Text>
-          <Text style={[type.small, { fontSize: 12 }]}>·</Text>
-          <Text onPress={() => void restorePurchases().then(async (m) => { notify(m); await load(); await refresh(); }).catch(() => notify("Geri yükleme tamamlanamadı."))} style={{ color: colors.orangeSoft, fontFamily: fonts.semibold, fontSize: 12 }}>Satın alımları geri yükle</Text>
-        </Row>
       </PlanCard>
 
       <PlanCard

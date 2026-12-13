@@ -23,6 +23,10 @@ type VerifyResult = { result: { ok: boolean; code?: string; status?: string; tie
 
 type Waiter = { intentId: string; resolve: (o: StoreOutcome) => void; reject: (e: unknown) => void };
 
+/** Otomatik yenilenen abonelikler; diğerleri (ör. cita_plus_sinav, yenilenmeyen) "in-app" olarak istenir. */
+const AUTO_RENEWING = new Set(["cita_plus_monthly", "cita_birebir_monthly"]);
+const kindOf = (sku: string) => (AUTO_RENEWING.has(sku) ? "subs" : "in-app") as "subs" | "in-app";
+
 let iapPromise: Promise<Iap | null> | null = null;
 const waiters = new Map<string, Waiter>();
 const listeners = new Set<() => void>();
@@ -95,7 +99,7 @@ export async function storePrice(sku: string): Promise<string | null> {
   const iap = await loadIap();
   if (!iap) return null;
   try {
-    const list = (await iap.fetchProducts({ skus: [sku], type: "subs" })) ?? [];
+    const list = (await iap.fetchProducts({ skus: [sku], type: kindOf(sku) })) ?? [];
     const p = list.find((x) => x.id === sku);
     return p?.displayPrice ?? null;
   } catch {
@@ -110,7 +114,11 @@ export async function storePurchase(sku: string, intentId: string): Promise<Stor
   return new Promise<StoreOutcome>((resolve, reject) => {
     waiters.set(sku, { intentId, resolve, reject });
     iap
-      .requestPurchase({ type: "subs", request: { apple: { sku, appAccountToken: intentId } } })
+      .requestPurchase(
+        kindOf(sku) === "subs"
+          ? { type: "subs", request: { apple: { sku, appAccountToken: intentId } } }
+          : { type: "in-app", request: { apple: { sku, appAccountToken: intentId } } }
+      )
       .catch((e: unknown) => {
         if (waiters.get(sku)?.intentId !== intentId) return;
         waiters.delete(sku);

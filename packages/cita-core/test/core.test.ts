@@ -363,3 +363,52 @@ test("App Store abonelik durumu: aktif, iptal edilmiş, ek süre, yeniden deneme
   assert.equal(r.status, "refunded"); assert.equal(r.willRenew, false);
   assert.equal(appleSubscriptionState(tx, null, now).status, "active", "yenileme bilgisi yoksa açık varsayılır");
 });
+
+test("Sınava kadar Çita+: yenilenmez, sınav sonuna kadar açık, iade edilirse kapanır", async () => {
+  const { appleSubscriptionState, STORE_PRODUCTS, EXAM_PASS_PRODUCT, EXAM_PASS_ENDS_AT } = await import("../src/index.ts");
+  assert.equal(STORE_PRODUCTS[EXAM_PASS_PRODUCT], "plus");
+  const now = Date.parse("2026-12-12T12:00:00Z");
+  const tx = { productId: EXAM_PASS_PRODUCT, originalTransactionId: "9", transactionId: "9" }; // Apple expiresDate göndermez
+  const s = appleSubscriptionState(tx, null, now);
+  assert.equal(s.status, "active");
+  assert.equal(s.willRenew, false);
+  assert.equal(s.expiresAt, new Date(EXAM_PASS_ENDS_AT).toISOString());
+  assert.equal(appleSubscriptionState(tx, null, Date.parse("2027-07-01T12:00:00Z")).status, "expired");
+  const r = appleSubscriptionState({ ...tx, revocationDate: now + 1000 }, null, now + 2000);
+  assert.equal(r.status, "refunded");
+});
+
+test("Sınava kadar fiyatı: basamaklar, en az %20 avantaj, Mayıs ortasında satış biter", async () => {
+  const { examPassPrice, EXAM_PASS_PRICES } = await import("../src/index.ts");
+  assert.equal(examPassPrice("2026-12-12")?.tl, "1.999,99");
+  assert.equal(examPassPrice("2027-02-01")?.tl, "1.399,99");
+  assert.equal(examPassPrice("2027-05-15"), null);
+  for (const p of EXAM_PASS_PRICES) {
+    const first = examPassPrice(p.from)!;
+    assert.ok(first.savingPct >= 35, `${p.from} ilk gün %${first.savingPct}`);
+    const dayBefore = new Date(Date.parse(`${p.from}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+    const prev = examPassPrice(dayBefore);
+    if (prev && dayBefore >= EXAM_PASS_PRICES[0].from) assert.ok(prev.savingPct >= 20, `${dayBefore} son gün %${prev.savingPct}`);
+  }
+});
+
+test("Google Play abonelik ve tek seferlik ürün durumu", async () => {
+  const { playSubscriptionState, playProductState, playOriginalOrderId, EXAM_PASS_PRODUCT, EXAM_PASS_ENDS_AT } = await import("../src/index.ts");
+  const now = Date.parse("2026-12-12T12:00:00Z");
+  const later = new Date(now + 10 * 864e5).toISOString();
+  const sub = (state: string, autoRenew = true, expiry = later) => ({ subscriptionState: state, lineItems: [{ productId: "cita_plus_monthly", expiryTime: expiry, autoRenewingPlan: { autoRenewEnabled: autoRenew } }] });
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_ACTIVE"), now).status, "active");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_ACTIVE", false), now).status, "canceled");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_CANCELED", false), now).status, "canceled");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_IN_GRACE_PERIOD"), now).status, "grace");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_ON_HOLD"), now).status, "billing_retry");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_EXPIRED"), now).status, "expired");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_PENDING"), now).status, "expired");
+  assert.equal(playSubscriptionState(sub("SUBSCRIPTION_STATE_ACTIVE"), now).productId, "cita_plus_monthly");
+  assert.equal(playOriginalOrderId("GPA.1234-5678-9012-34567..3"), "GPA.1234-5678-9012-34567");
+  const ok = playProductState(EXAM_PASS_PRODUCT, { purchaseState: 0 }, now)!;
+  assert.equal(ok.status, "active"); assert.equal(ok.expiresAt, new Date(EXAM_PASS_ENDS_AT).toISOString()); assert.equal(ok.willRenew, false);
+  assert.equal(playProductState(EXAM_PASS_PRODUCT, { purchaseState: 1 }, now)!.status, "refunded");
+  assert.equal(playProductState(EXAM_PASS_PRODUCT, { purchaseState: 2 }, now)!.status, "expired");
+  assert.equal(playProductState("bilinmeyen", { purchaseState: 0 }, now), null);
+});
